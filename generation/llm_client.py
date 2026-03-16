@@ -1,0 +1,67 @@
+"""
+Client LLM unifié — supporte Mistral API et OpenAI.
+Facile à basculer vers un LLM local (Ollama) plus tard
+en changeant juste LLM_PROVIDER dans .env.
+"""
+from loguru import logger
+from config.settings import LLM_PROVIDER, LLM_MODEL, MISTRAL_API_KEY, OPENAI_API_KEY, MAX_TOKENS, TEMPERATURE
+
+
+def get_llm_response(prompt: str, system_prompt: str = "") -> str:
+    """
+    Envoie un prompt au LLM configuré et retourne la réponse.
+    Compatible Mistral API, OpenAI API, et Ollama (local).
+    """
+    if LLM_PROVIDER == "mistral":
+        return _call_mistral(prompt, system_prompt)
+    elif LLM_PROVIDER == "openai":
+        return _call_openai(prompt, system_prompt)
+    elif LLM_PROVIDER == "ollama":
+        return _call_ollama(prompt, system_prompt)
+    else:
+        raise ValueError(f"LLM_PROVIDER non reconnu : {LLM_PROVIDER}")
+
+
+def _call_mistral(prompt: str, system_prompt: str) -> str:
+    from mistralai import Mistral
+    client = Mistral(api_key=MISTRAL_API_KEY)
+    messages = []
+    if system_prompt:
+        messages.append({"role": "system", "content": system_prompt})
+    messages.append({"role": "user", "content": prompt})
+    response = client.chat.complete(
+        model=LLM_MODEL,
+        messages=messages,
+        max_tokens=MAX_TOKENS,
+        temperature=TEMPERATURE,
+    )
+    return response.choices[0].message.content
+
+
+def _call_openai(prompt: str, system_prompt: str) -> str:
+    from openai import OpenAI
+    client = OpenAI(api_key=OPENAI_API_KEY)
+    messages = []
+    if system_prompt:
+        messages.append({"role": "system", "content": system_prompt})
+    messages.append({"role": "user", "content": prompt})
+    response = client.chat.completions.create(
+        model=LLM_MODEL,
+        messages=messages,
+        max_tokens=MAX_TOKENS,
+        temperature=TEMPERATURE,
+    )
+    return response.choices[0].message.content
+
+
+def _call_ollama(prompt: str, system_prompt: str) -> str:
+    """Appel à un LLM local via Ollama (aucune API key nécessaire)."""
+    import requests
+    payload = {
+        "model": LLM_MODEL,
+        "prompt": f"{system_prompt}\n\n{prompt}" if system_prompt else prompt,
+        "stream": False,
+        "options": {"temperature": TEMPERATURE, "num_predict": MAX_TOKENS}
+    }
+    response = requests.post("http://localhost:11434/api/generate", json=payload)
+    return response.json()["response"]
