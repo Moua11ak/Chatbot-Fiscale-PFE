@@ -1,90 +1,97 @@
 """
-Pipeline d'ingestion complet pour les Fiches Documentaires DGI.
-Orchestre : parse_fiche_dgi → chunk_fiche_dgi → embed → index FAISS + BM25
-Supporte l'upsert (ne retraite pas les fiches déjà indexées).
+Pipeline d'ingestion complet : parse → chunk → embed → pgvector
+Lance depuis la racine : python scripts/ingest.py
+Options :
+    --all      traite tous les PDFs dans data/raw/
+    --force    réingère même les docs déjà présents
+    --test-db  teste juste la connexion PostgreSQL
 """
-import os
-import json
+import sys
 from pathlib import Path
-from loguru import logger
+sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from loguru import logger
+from tqdm.auto import tqdm
 from ingestion.parser_dgi import parse_fiche_dgi
 from ingestion.chunker_dgi import chunk_fiche_dgi
-from ingestion.metadata import ChunkMetadata, make_doc_id
-from config.settings import DATA_RAW_DIR, DATA_CHUNKS_DIR
+from ingestion.embedder import (
+    init_db, embed_chunks, upsert_chunks,
+    get_stats, test_connection
+)
+from config.settings import DATA_RAW_DIR
 
 
-PROCESSED_LOG = Path(DATA_CHUNKS_DIR) / "processed_fiches.json"
+def run(force: bool = False):
+
+    # 1. Tester la connexion PostgreSQL
+    logger.info("Test connexion PostgreSQL...")
+    if not test_connection():
+        logger.error("Connexion PostgreSQL impossible — arrêt.")
+        logger.error("Vérifie :")
+        logger.error("  1. PostgreSQL est démarré sur Windows")
+        logger.error("  2. POSTGRES_URL dans .env avec l'IP WSL host")
+        logger.error("  3. pg_hba.conf autorise les connexions externes")
+        sys.exit(1)
+
+    # 2. Initialiser la table
+    init_db()
+
+    # 3. Trouver les PDFs
+    raw_dir = Path(DATA_RAW_DIR)
+    if not raw_dir.exists():
+        logger.error(f"Dossier introuvable : {raw_dir}")
+        sys.exit(1)
+
+    pdfs = sorted(raw_dir.glob("*.pdf"))
+    if not pdfs:
+        logger.error(f"Aucun PDF dans {raw_dir}")
+        sys.exit(1)
+
+    logger.info(f"{len(pdfs)} PDF(s) trouvés dans data/raw/")
+
+    # 4. Parser + chunker chaque fiche
+    all_chunks = []
+    for pdf in tqdm(pdfs, desc="Parse+chunk", unit="pdf"):
+        logger.info(f"\n── Traitement : {pdf.name}")
+        try:
+            parsed = parse_fiche_dgi(str(pdf))
+            doc_meta = {
+                "source_file": pdf.name,
+                "doc_type": "fiche_dgi",
+                "title": parsed.metadata.get("theme", pdf.stem),
+                "date_publication": parsed.metadata.get("date_maj"),
+            }
+            chunks = chunk_fiche_dgi(parsed, doc_meta)
+            logger.info(f"   {len(chunks)} chunks | "
+                        f"{len(parsed.footnotes)} footnotes | "
+                        f"thème: {parsed.metadata.get('theme', 'N/A')}")
+            all_chunks.extend(chunks)
+        except Exception as e:
+            logger.error(f"Erreur sur {pdf.name} : {e}")
+            continue
+
+    if not all_chunks:
+        logger.warning("Aucun chunk produit — vérifie tes PDFs")
+        return
+
+    logger.info(f"\nTotal : {len(all_chunks)} chunks à encoder")
+
+    # 5. Embeddings en batch
+    embeddings = embed_chunks(all_chunks, batch_size=32)
+
+    # 6. Upsert dans pgvector
+    upsert_chunks(all_chunks, embeddings)
+
+    # 7. Stats finales
+    stats = get_stats()
+    logger.success(f"\n{'='*50}")
+    logger.success(f"Ingestion terminée !")
+    logger.success(f"Total chunks en base : {stats['total_chunks']}")
+    logger.success(f"Par document :")
+    for file, n in stats["by_source_file"].items():
+        logger.success(f"  {file:50s} : {n} chunks")
 
 
-def load_processed() -> dict:
-    if PROCESSED_LOG.exists():
-        return json.loads(PROCESSED_LOG.read_text())
-    return {}
-
-
-def save_processed(data: dict):
-    PROCESSED_LOG.parent.mkdir(parents=True, exist_ok=True)
-    PROCESSED_LOG.write_text(json.dumps(data, ensure_ascii=False, indent=2))
-
-
-def ingest_fiche(
-    filepath: str,
-    doc_type: str = "fiche_dgi",
-    force: bool = False,
-) -> list[ChunkMetadata]:
-    """
-    Ingère une fiche DGI : parsing + footnote merging + chunking.
-    Retourne les chunks prêts pour l'embedding.
-    """
-    doc_id = make_doc_id(os.path.basename(filepath))
-    processed = load_processed()
-
-    if doc_id in processed and not force:
-        logger.info(f"Déjà indexé, ignoré : {filepath}")
-        return []
-
-    # 1. Parser la fiche (texte + footnotes + surlignages)
-    parsed = parse_fiche_dgi(filepath)
-
-    # 2. Construire les métadonnées du document
-    doc_meta = {
-        "source_file": os.path.basename(filepath),
-        "doc_type": doc_type,
-        "title": parsed.metadata.get("theme", Path(filepath).stem),
-        "date_publication": parsed.metadata.get("date_maj") or
-                           parsed.metadata.get("date_creation"),
-        "fiche_num": parsed.metadata.get("fiche_num"),
-    }
-
-    # 3. Chunker
-    chunks = chunk_fiche_dgi(parsed, doc_meta)
-
-    if not chunks:
-        logger.warning(f"Aucun chunk produit pour : {filepath}")
-        return []
-
-    # 4. Sauvegarder les chunks en JSON
-    Path(DATA_CHUNKS_DIR).mkdir(parents=True, exist_ok=True)
-    chunks_file = Path(DATA_CHUNKS_DIR) / f"{doc_id}_chunks.json"
-    chunks_file.write_text(
-        json.dumps([c.to_dict() for c in chunks], ensure_ascii=False, indent=2),
-        encoding="utf-8"
-    )
-
-    # 5. Marquer comme traité
-    processed[doc_id] = {
-        "filepath": filepath,
-        "title": doc_meta["title"],
-        "n_chunks": len(chunks),
-        "n_footnotes": len(parsed.footnotes),
-        "n_highlights": len(parsed.highlights),
-    }
-    save_processed(processed)
-
-    logger.success(
-        f"✅ {os.path.basename(filepath)} → "
-        f"{len(chunks)} chunks, "
-        f"{len(parsed.footnotes)} footnotes fusionnées"
-    )
-    return chunks
+if __name__ == "__main__":
+    force = "--all" in sys.argv
+    run()
