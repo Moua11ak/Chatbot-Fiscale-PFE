@@ -48,8 +48,5 @@ uvicorn api.main:app --reload
 jupyter notebook notebooks/01_data_exploration.ipynb
 ```
 
-## Ordre de travail recommandé
-1. `notebooks/01_data_exploration.ipynb` — Explorer les données
-2. `notebooks/02_chunking_experiments.ipynb` — Affiner le chunker
-3. `notebooks/03_retrieval_experiments.ipynb` — Tester la récupération
-4. `notebooks/04_rag_pipeline_test.ipynb` — Test end-to-end
+
+![alt text](image.png)
