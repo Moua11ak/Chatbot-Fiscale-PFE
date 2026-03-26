@@ -5,6 +5,7 @@
 # Data — never commit real documents or embeddings
 data/raw/
 data/processed/
+data/docs_cache
 
 # Models
 models/
@@ -35,3 +36,5 @@ Thumbs.db
 # IDE
 .vscode/
 .idea/
+
+claude.md
