@@ -95,7 +95,7 @@ def detect_all_sections(text: str) -> list:
 def chunk_fiche_dgi(
     parsed_doc: ParsedDocument,
     doc_metadata: dict,
-    min_chunk_length: int = 80,
+    min_chunk_length: int = 40,
 ) -> list:
     """
     Découpe une fiche DGI en chunks hiérarchiques. v3
@@ -165,13 +165,29 @@ def chunk_fiche_dgi(
             # (avant la première sous-section suivante) ?
             next_is_sub = (i+1 < len(sections) and sections[i+1][0] != "roman")
             if not next_is_sub:
-                c = make_chunk(None, label, "roman", content)
+                c = make_chunk(label, label, "roman", content)
                 if c:
                     chunks.append(c)
         else:
             c = make_chunk(current_roman, label, level, content)
             if c:
                 chunks.append(c)
+
+    if not chunks and text.strip():
+        logger.warning("Aucun chunk retenu après filtrage, fallback document complet")
+        chunks.append(ChunkMetadata(
+            chunk_id=make_chunk_id(doc_id, "fallback", 1),
+            doc_id=doc_id,
+            source_file=doc_metadata["source_file"],
+            doc_type=doc_metadata.get("doc_type", "fiche_dgi"),
+            title=doc_metadata.get("title", parsed_doc.metadata.get("theme", "Fiche DGI")),
+            chapitre=None,
+            section="Document complet",
+            article_num="fallback",
+            text=text.strip(),
+            date_publication=doc_metadata.get("date_publication", parsed_doc.metadata.get("date_maj")),
+            references=extract_legal_refs(text),
+        ))
 
     logger.success(f"Chunking terminé : {len(chunks)} chunks")
     return chunks

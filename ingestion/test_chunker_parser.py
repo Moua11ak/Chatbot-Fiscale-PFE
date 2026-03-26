@@ -1,9 +1,17 @@
 """
 Script de test réel sur tes données.
 Lance depuis la racine du projet :
-    python scripts/test_pipeline.py          # teste le 1er PDF dans data/raw/
-    python scripts/test_pipeline.py --all    # teste tous les PDFs
-    python scripts/test_pipeline.py nom.pdf  # teste un fichier précis
+    python ingestion/test_chunker_parser.py              # nouveaux PDFs seulement
+    python ingestion/test_chunker_parser.py --all        # (re)teste tous les PDFs
+    python ingestion/test_chunker_parser.py --force      # idem --all
+    python ingestion/test_chunker_parser.py nom.pdf      # teste un fichier précis
+    python ingestion/test_chunker_parser.py --first      # 1er nouveau PDF uniquement
+
+Logique incrémentale :
+    Un PDF est "déjà traité" si son rapport JSON existe dans
+    data/processed/chunks/test_reports/.
+    Par défaut seuls les nouveaux fichiers (sans rapport) sont traités.
+    Utilise --force / --all pour forcer le re-traitement de tout.
 """
 import sys
 import json
@@ -15,7 +23,6 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from ingestion.parser_dgi import parse_fiche_dgi
 from ingestion.chunker_dgi import chunk_fiche_dgi
 from config.settings import DATA_RAW_DIR, DATA_CHUNKS_DIR
-
 
 def save_test_report(pdf_path: str, parsed, chunks) -> Path:
     """Sauvegarde un rapport JSON complet pour inspection manuelle."""
@@ -181,8 +188,15 @@ def test_single_file(pdf_path: str) -> list:
     return chunks
 
 
+def report_exists(pdf_path: Path) -> bool:
+    """Retourne True si le rapport JSON existe déjà pour ce PDF."""
+    report_dir = Path(DATA_CHUNKS_DIR) / "test_reports"
+    return (report_dir / f"{pdf_path.stem}_report.json").exists()
+
+
 def main():
     raw_dir = Path(DATA_RAW_DIR)
+    force   = "--force" in sys.argv or "--all" in sys.argv
 
     if not raw_dir.exists():
         print(f"❌ Dossier introuvable : {raw_dir}")
@@ -198,21 +212,39 @@ def main():
             print(f"❌ Fichier introuvable : {missing[0]}")
             sys.exit(1)
     else:
-        pdfs = sorted(raw_dir.glob("*.pdf"))
+        pdfs = sorted(
+            p for p in raw_dir.glob("*.pdf")
+            if not p.name.startswith("~$") and not p.name.startswith(".")
+        )
         if not pdfs:
             print(f"❌ Aucun PDF dans {raw_dir}")
             sys.exit(1)
 
-        print(f"✅ {len(pdfs)} PDF(s) dans data/raw/ :")
-        for p in pdfs:
-            print(f"   - {p.name}")
+        # Séparer nouveaux fichiers et fichiers déjà traités
+        new_pdfs  = [p for p in pdfs if not report_exists(p)]
+        done_pdfs = [p for p in pdfs if report_exists(p)]
 
-        if "--all" in sys.argv:
+        print(f"✅ {len(pdfs)} PDF(s) dans data/raw/ :")
+        for p in done_pdfs:
+            print(f"   ✔ {p.name}  (déjà traité)")
+        for p in new_pdfs:
+            print(f"   ★ {p.name}  (nouveau)")
+
+        if force:
             targets = pdfs
+            print(f"\n  → Mode --force : (re)traitement de tous les PDFs.")
+        elif new_pdfs:
+            targets = new_pdfs
+            print(f"\n  → {len(new_pdfs)} nouveau(x) PDF(s) à traiter.")
+            print(f"     (utilise --force pour re-traiter les {len(done_pdfs)} déjà faits)")
         else:
-            targets = pdfs[:1]
-            if len(pdfs) > 1:
-                print(f"\n  → Teste le 1er uniquement. Utilise --all pour tous.")
+            print(f"\n  ✅ Tous les PDFs ont déjà été traités.")
+            print(f"     Utilise --force pour les re-traiter.")
+            sys.exit(0)
+
+        if "--first" in sys.argv:
+            targets = targets[:1]
+            print(f"  → Mode --first : test du 1er fichier uniquement.")
 
     # Lancer les tests
     all_chunks = []

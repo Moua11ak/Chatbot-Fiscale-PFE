@@ -1,13 +1,20 @@
 """
-Pipeline d'ingestion complet : parse → chunk → embed → pgvector
+Pipeline d'ingestion incrémental : parse → chunk → embed → pgvector
 Lance depuis la racine : python scripts/ingest.py
+
 Options :
-    --all      traite tous les PDFs dans data/raw/
     --force    réingère même les docs déjà présents
     --test-db  teste juste la connexion PostgreSQL
+
+Comportement par défaut (sans --force) :
+    Seuls les PDFs absents du manifeste data/processed/processed_files.json
+    sont traités. Les fichiers déjà ingérés sont ignorés.
 """
 import sys
+import json
 from pathlib import Path
+from datetime import datetime
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from loguru import logger
@@ -18,7 +25,23 @@ from ingestion.embedder import (
     init_db, embed_chunks, upsert_chunks,
     get_stats, test_connection
 )
-from config.settings import DATA_RAW_DIR
+from config.settings import DATA_RAW_DIR, DATA_CHUNKS_DIR
+
+MANIFEST_PATH = Path(DATA_CHUNKS_DIR) / "processed_files.json"
+
+
+def load_manifest() -> dict:
+    """Retourne le dictionnaire des fichiers déjà traités."""
+    if MANIFEST_PATH.exists():
+        with open(MANIFEST_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    return {}
+
+
+def save_manifest(manifest: dict):
+    MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with open(MANIFEST_PATH, "w", encoding="utf-8") as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=2)
 
 
 def run(force: bool = False):
@@ -49,9 +72,28 @@ def run(force: bool = False):
 
     logger.info(f"{len(pdfs)} PDF(s) trouvés dans data/raw/")
 
-    # 4. Parser + chunker chaque fiche
+    # 4. Filtrer les fichiers déjà traités
+    manifest = load_manifest()
+
+    if force:
+        to_process = pdfs
+        logger.info("Mode --force : tous les PDFs seront réingérés")
+    else:
+        to_process = [p for p in pdfs if p.name not in manifest]
+        skipped = len(pdfs) - len(to_process)
+        if skipped:
+            logger.info(f"{skipped} PDF(s) déjà traités — ignorés (utilise --force pour réingérer)")
+        if not to_process:
+            logger.success("Aucun nouveau fichier à traiter. Base à jour.")
+            return
+
+    logger.info(f"{len(to_process)} nouveau(x) PDF(s) à traiter")
+
+    # 5. Parser + chunker chaque nouvelle fiche
     all_chunks = []
-    for pdf in tqdm(pdfs, desc="Parse+chunk", unit="pdf"):
+    newly_processed = {}
+
+    for pdf in tqdm(to_process, desc="Parse+chunk", unit="pdf"):
         logger.info(f"\n── Traitement : {pdf.name}")
         try:
             parsed = parse_fiche_dgi(str(pdf))
@@ -66,6 +108,11 @@ def run(force: bool = False):
                         f"{len(parsed.footnotes)} footnotes | "
                         f"thème: {parsed.metadata.get('theme', 'N/A')}")
             all_chunks.extend(chunks)
+            newly_processed[pdf.name] = {
+                "processed_at": datetime.now().isoformat(timespec="seconds"),
+                "n_chunks": len(chunks),
+                "theme": parsed.metadata.get("theme", ""),
+            }
         except Exception as e:
             logger.error(f"Erreur sur {pdf.name} : {e}")
             continue
@@ -74,15 +121,20 @@ def run(force: bool = False):
         logger.warning("Aucun chunk produit — vérifie tes PDFs")
         return
 
-    logger.info(f"\nTotal : {len(all_chunks)} chunks à encoder")
+    logger.info(f"\nTotal nouveaux chunks : {len(all_chunks)}")
 
-    # 5. Embeddings en batch
+    # 6. Embeddings en batch
     embeddings = embed_chunks(all_chunks, batch_size=32)
 
-    # 6. Upsert dans pgvector
+    # 7. Upsert dans pgvector
     upsert_chunks(all_chunks, embeddings)
 
-    # 7. Stats finales
+    # 8. Mettre à jour le manifeste
+    manifest.update(newly_processed)
+    save_manifest(manifest)
+    logger.success(f"Manifeste mis à jour : {len(manifest)} fichier(s) total")
+
+    # 9. Stats finales
     stats = get_stats()
     logger.success(f"\n{'='*50}")
     logger.success(f"Ingestion terminée !")
@@ -93,5 +145,5 @@ def run(force: bool = False):
 
 
 if __name__ == "__main__":
-    force = "--all" in sys.argv
-    run()
+    force = "--force" in sys.argv
+    run(force=force)
