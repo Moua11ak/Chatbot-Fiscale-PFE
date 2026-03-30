@@ -10,6 +10,8 @@ load_dotenv()
 # ── Paths ──────────────────────────────────────────────────────────────────
 BASE_DIR        = Path(__file__).resolve().parent.parent
 DATA_RAW_DIR    = BASE_DIR / "data" / "raw"
+DATA_RAW_FR_DIR = BASE_DIR / "data" / "raw" / "fr"
+DATA_RAW_AR_DIR = BASE_DIR / "data" / "raw" / "ar"
 DATA_CHUNKS_DIR = BASE_DIR / "data" / "processed" / "chunks"
 DATA_EMBED_DIR  = BASE_DIR / "data" / "processed" / "embeddings"
 
@@ -22,14 +24,14 @@ POSTGRES_URL = os.getenv(
 )
 
 # ── Embedding ──────────────────────────────────────────────────────────────
-# Solon = spécialisé droit français → meilleur choix pour les fiches DGI
-# Fallback : intfloat/multilingual-e5-large (multilingue, dim=1024)
+# intfloat/multilingual-e5-large : multilingue (fr + ar + ...), dim=1024
+# Remplace Solon (fr uniquement) pour supporter les documents arabes
 EMBEDDING_MODEL = os.getenv(
     "EMBEDDING_MODEL",
-    "OrdalieTech/Solon-embeddings-large-0.1"
+    "intfloat/multilingual-e5-large"
 )
 # Dimension selon le modèle
-EMBEDDING_DIM = int(os.getenv("EMBEDDING_DIM", "1024"))  # Solon/e5-large=1024
+EMBEDDING_DIM = int(os.getenv("EMBEDDING_DIM", "1024"))  # multilingual-e5-large=1024
 
 # ── LLM ───────────────────────────────────────────────────────────────────
 LLM_PROVIDER    = os.getenv("LLM_PROVIDER", "mistral")
