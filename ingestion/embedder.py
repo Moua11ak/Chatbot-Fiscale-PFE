@@ -148,6 +148,9 @@ def init_db():
             date_publication TEXT,
             est_abroge       BOOLEAN DEFAULT FALSE,
 
+            -- Langue du document
+            langue           TEXT NOT NULL DEFAULT 'fr',
+
             -- Références légales (tableau pour GraphRAG)
             legal_references TEXT[] DEFAULT ARRAY[]::TEXT[],
 
@@ -193,6 +196,7 @@ def init_db():
     cur.execute("CREATE INDEX IF NOT EXISTS idx_source_file ON chunks (source_file);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_doc_type ON chunks (doc_type);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_est_abroge ON chunks (est_abroge);")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_langue ON chunks (langue);")
 
     # Index GIN pour recherche dans tableau legal_references[]
     cur.execute("CREATE INDEX IF NOT EXISTS idx_legal_references ON chunks USING GIN (legal_references);")
@@ -225,13 +229,13 @@ def upsert_chunks(chunks: List[ChunkMetadata],
             source_file, doc_type, title,
             chapitre, section, article_num,
             date_publication, est_abroge,
-            legal_references, updated_at
+            legal_references, langue, updated_at
         ) VALUES (
             %s, %s, %s, %s::vector,
             %s, %s, %s,
             %s, %s, %s,
             %s, %s,
-            %s, NOW()
+            %s, %s, NOW()
         )
         ON CONFLICT (chunk_id) DO UPDATE SET
             text             = EXCLUDED.text,
@@ -240,6 +244,7 @@ def upsert_chunks(chunks: List[ChunkMetadata],
             section          = EXCLUDED.section,
             est_abroge       = EXCLUDED.est_abroge,
             legal_references = EXCLUDED.legal_references,
+            langue           = EXCLUDED.langue,
             updated_at       = NOW();
     """
 
@@ -264,6 +269,7 @@ def upsert_chunks(chunks: List[ChunkMetadata],
             chunk.date_publication,
             chunk.est_abroge,
             chunk.references or [],
+            getattr(chunk, "langue", "fr"),
         ))
         count += 1
 

@@ -53,6 +53,9 @@ class ChunkMetadata:
     # ── Relations (pour GraphRAG) ──────────────
     references: list = field(default_factory=list)  # articles cités dans ce chunk
 
+    # ── Langue ─────────────────────────────────
+    langue: str = "fr"                               # fr | ar
+
     def to_dict(self) -> dict:
         return asdict(self)
 

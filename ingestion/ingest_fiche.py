@@ -2,6 +2,10 @@
 Pipeline d'ingestion incrémental : parse → chunk → embed → pgvector
 Lance depuis la racine : python scripts/ingest.py
 
+Structure des dossiers :
+    data/raw/fr/   ← documents fiscaux français
+    data/raw/ar/   ← documents fiscaux arabes
+
 Options :
     --force    réingère même les docs déjà présents
     --test-db  teste juste la connexion PostgreSQL
@@ -9,6 +13,8 @@ Options :
 Comportement par défaut (sans --force) :
     Seuls les PDFs absents du manifeste data/processed/processed_files.json
     sont traités. Les fichiers déjà ingérés sont ignorés.
+    La clé du manifeste est "fr/nom.pdf" ou "ar/nom.pdf"
+    pour éviter les collisions entre les deux dossiers.
 """
 import sys
 import json
@@ -19,15 +25,32 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from loguru import logger
 from tqdm.auto import tqdm
+
 from ingestion.parser_dgi import parse_fiche_dgi
+from ingestion.parser_ar import parse_fiche_ar
 from ingestion.chunker_dgi import chunk_fiche_dgi
+from ingestion.chunker_ar import chunk_fiche_ar
 from ingestion.embedder import (
     init_db, embed_chunks, upsert_chunks,
     get_stats, test_connection
 )
-from config.settings import DATA_RAW_DIR, DATA_CHUNKS_DIR
+from config.settings import DATA_RAW_FR_DIR, DATA_RAW_AR_DIR, DATA_CHUNKS_DIR
 
 MANIFEST_PATH = Path(DATA_CHUNKS_DIR) / "processed_files.json"
+
+# Routing : langue → (parser, chunker, doc_type)
+LANG_CONFIG = {
+    "fr": {
+        "parser":   parse_fiche_dgi,
+        "chunker":  chunk_fiche_dgi,
+        "doc_type": "fiche_dgi",
+    },
+    "ar": {
+        "parser":   parse_fiche_ar,
+        "chunker":  chunk_fiche_ar,
+        "doc_type": "fiche_dgi_ar",
+    },
+}
 
 
 def load_manifest() -> dict:
@@ -42,6 +65,26 @@ def save_manifest(manifest: dict):
     MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
     with open(MANIFEST_PATH, "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
+
+
+def _collect_pdfs() -> list:
+    """
+    Collecte tous les PDFs dans data/raw/fr/ et data/raw/ar/.
+    Retourne une liste de (pdf_path, langue).
+    """
+    collected = []
+
+    for lang, raw_dir in [("fr", DATA_RAW_FR_DIR), ("ar", DATA_RAW_AR_DIR)]:
+        raw_dir = Path(raw_dir)
+        if not raw_dir.exists():
+            logger.warning(f"Dossier inexistant, ignoré : {raw_dir}")
+            continue
+        pdfs = sorted(raw_dir.glob("*.pdf"))
+        logger.info(f"{len(pdfs)} PDF(s) dans data/raw/{lang}/")
+        for pdf in pdfs:
+            collected.append((pdf, lang))
+
+    return collected
 
 
 def run(force: bool = False):
@@ -59,28 +102,27 @@ def run(force: bool = False):
     # 2. Initialiser la table
     init_db()
 
-    # 3. Trouver les PDFs
-    raw_dir = Path(DATA_RAW_DIR)
-    if not raw_dir.exists():
-        logger.error(f"Dossier introuvable : {raw_dir}")
+    # 3. Collecter les PDFs (fr + ar)
+    all_pdfs = _collect_pdfs()
+    if not all_pdfs:
+        logger.error("Aucun PDF trouvé dans data/raw/fr/ ou data/raw/ar/")
         sys.exit(1)
 
-    pdfs = sorted(raw_dir.glob("*.pdf"))
-    if not pdfs:
-        logger.error(f"Aucun PDF dans {raw_dir}")
-        sys.exit(1)
-
-    logger.info(f"{len(pdfs)} PDF(s) trouvés dans data/raw/")
+    logger.info(f"{len(all_pdfs)} PDF(s) trouvés au total")
 
     # 4. Filtrer les fichiers déjà traités
+    # Clé manifeste = "fr/nom.pdf" ou "ar/nom.pdf"
     manifest = load_manifest()
 
     if force:
-        to_process = pdfs
+        to_process = all_pdfs
         logger.info("Mode --force : tous les PDFs seront réingérés")
     else:
-        to_process = [p for p in pdfs if p.name not in manifest]
-        skipped = len(pdfs) - len(to_process)
+        to_process = [
+            (p, lang) for p, lang in all_pdfs
+            if f"{lang}/{p.name}" not in manifest
+        ]
+        skipped = len(all_pdfs) - len(to_process)
         if skipped:
             logger.info(f"{skipped} PDF(s) déjà traités — ignorés (utilise --force pour réingérer)")
         if not to_process:
@@ -93,25 +135,30 @@ def run(force: bool = False):
     all_chunks = []
     newly_processed = {}
 
-    for pdf in tqdm(to_process, desc="Parse+chunk", unit="pdf"):
-        logger.info(f"\n── Traitement : {pdf.name}")
+    for pdf, lang in tqdm(to_process, desc="Parse+chunk", unit="pdf"):
+        manifest_key = f"{lang}/{pdf.name}"
+        config = LANG_CONFIG[lang]
+        logger.info(f"\n── Traitement [{lang.upper()}] : {pdf.name}")
         try:
-            parsed = parse_fiche_dgi(str(pdf))
+            parsed = config["parser"](str(pdf))
             doc_meta = {
                 "source_file": pdf.name,
-                "doc_type": "fiche_dgi",
-                "title": parsed.metadata.get("theme", pdf.stem),
+                "doc_type":    config["doc_type"],
+                "title":       parsed.metadata.get("theme", pdf.stem),
                 "date_publication": parsed.metadata.get("date_maj"),
             }
-            chunks = chunk_fiche_dgi(parsed, doc_meta)
-            logger.info(f"   {len(chunks)} chunks | "
-                        f"{len(parsed.footnotes)} footnotes | "
-                        f"thème: {parsed.metadata.get('theme', 'N/A')}")
+            chunks = config["chunker"](parsed, doc_meta)
+            logger.info(
+                f"   {len(chunks)} chunks | "
+                f"{len(parsed.footnotes)} footnotes | "
+                f"thème: {parsed.metadata.get('theme', 'N/A')}"
+            )
             all_chunks.extend(chunks)
-            newly_processed[pdf.name] = {
+            newly_processed[manifest_key] = {
                 "processed_at": datetime.now().isoformat(timespec="seconds"),
-                "n_chunks": len(chunks),
-                "theme": parsed.metadata.get("theme", ""),
+                "langue":       lang,
+                "n_chunks":     len(chunks),
+                "theme":        parsed.metadata.get("theme", ""),
             }
         except Exception as e:
             logger.error(f"Erreur sur {pdf.name} : {e}")

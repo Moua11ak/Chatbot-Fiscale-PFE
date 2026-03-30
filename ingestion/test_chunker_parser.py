@@ -1,10 +1,13 @@
 """
-Script de test réel sur tes données.
+Script de test réel sur tes données — bilingue fr/ar.
 Lance depuis la racine du projet :
-    python ingestion/test_chunker_parser.py              # nouveaux PDFs seulement
+
+    python ingestion/test_chunker_parser.py              # nouveaux PDFs seulement (fr + ar)
     python ingestion/test_chunker_parser.py --all        # (re)teste tous les PDFs
     python ingestion/test_chunker_parser.py --force      # idem --all
-    python ingestion/test_chunker_parser.py nom.pdf      # teste un fichier précis
+    python ingestion/test_chunker_parser.py nom.pdf      # teste un fichier (cherche dans fr/ et ar/)
+    python ingestion/test_chunker_parser.py fr/nom.pdf   # teste un fichier français précis
+    python ingestion/test_chunker_parser.py ar/nom.pdf   # teste un fichier arabe précis
     python ingestion/test_chunker_parser.py --first      # 1er nouveau PDF uniquement
 
 Logique incrémentale :
@@ -21,10 +24,19 @@ from datetime import datetime
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from ingestion.parser_dgi import parse_fiche_dgi
+from ingestion.parser_ar import parse_fiche_ar
 from ingestion.chunker_dgi import chunk_fiche_dgi
-from config.settings import DATA_RAW_DIR, DATA_CHUNKS_DIR
+from ingestion.chunker_ar import chunk_fiche_ar
+from config.settings import DATA_RAW_FR_DIR, DATA_RAW_AR_DIR, DATA_CHUNKS_DIR
 
-def save_test_report(pdf_path: str, parsed, chunks) -> Path:
+# Routing par langue
+LANG_CONFIG = {
+    "fr": {"parser": parse_fiche_dgi, "chunker": chunk_fiche_dgi, "label": "Français"},
+    "ar": {"parser": parse_fiche_ar,  "chunker": chunk_fiche_ar,  "label": "Arabe"},
+}
+
+
+def save_test_report(pdf_path: str, langue: str, parsed, chunks) -> Path:
     """Sauvegarde un rapport JSON complet pour inspection manuelle."""
     report_dir = Path(DATA_CHUNKS_DIR) / "test_reports"
     report_dir.mkdir(parents=True, exist_ok=True)
@@ -34,6 +46,7 @@ def save_test_report(pdf_path: str, parsed, chunks) -> Path:
 
     report = {
         "source_file": Path(pdf_path).name,
+        "langue": langue,
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "metadata": parsed.metadata,
         "stats": {
@@ -56,6 +69,7 @@ def save_test_report(pdf_path: str, parsed, chunks) -> Path:
         "chunks": [
             {
                 "chunk_id": c.chunk_id,
+                "langue": getattr(c, "langue", langue),
                 "context": c.get_context_string(),
                 "text": c.text,
                 "text_len": len(c.text),
@@ -79,15 +93,16 @@ def save_test_report(pdf_path: str, parsed, chunks) -> Path:
     return report_path
 
 
-def test_single_file(pdf_path: str) -> list:
+def test_single_file(pdf_path: str, langue: str) -> list:
+    config = LANG_CONFIG[langue]
     print("\n" + "="*65)
-    print(f"FICHIER : {Path(pdf_path).name}")
+    print(f"FICHIER [{config['label']}] : {Path(pdf_path).name}")
     print("="*65)
 
     # ── 1. Parsing ──────────────────────────────────────────────────
-    print("\n[1/3] Parsing du PDF...")
+    print(f"\n[1/3] Parsing du PDF ({config['label']})...")
     try:
-        parsed = parse_fiche_dgi(pdf_path)
+        parsed = config["parser"](pdf_path)
     except Exception as e:
         print(f"  ❌ Erreur parsing : {e}")
         return []
@@ -102,53 +117,55 @@ def test_single_file(pdf_path: str) -> list:
         if fn.legal_refs:
             print(f"          refs : {fn.legal_refs[:2]}")
 
-    print(f"\n  Surlignages : {len(parsed.highlights)}")
-    for hl in parsed.highlights[:3]:
-        print(f"    {hl.color_hex} → \"{hl.text[:55]}\"")
+    if langue == "fr":
+        print(f"\n  Surlignages : {len(parsed.highlights)}")
+        for hl in parsed.highlights[:3]:
+            print(f"    {hl.color_hex} → \"{hl.text[:55]}\"")
 
-    # ── 2. Aperçu texte enrichi ─────────────────────────────────────
-    print("\n[2/3] Vérification fusion footnotes...")
-    enriched = parsed.enriched_text
-    note_pos = enriched.find("[NOTE")
-
-    if note_pos >= 0:
-        start = max(0, note_pos - 120)
-        print("  ✅ Footnote fusionnée trouvée :")
-        print("-"*65)
-        print(enriched[start: note_pos + 250])
-        print("-"*65)
-
-        # Vérification bug m² : chercher si m² a été corrompu
-        if "m [NOTE" in enriched:
-            print("  ⚠️  BUG DÉTECTÉ : m² parsé comme superscript !")
-            print("     Cherche 'm [NOTE' dans le texte enrichi.")
+    # ── 2. Aperçu texte ─────────────────────────────────────────────
+    if langue == "fr":
+        print("\n[2/3] Vérification fusion footnotes...")
+        enriched = parsed.enriched_text
+        note_pos = enriched.find("[NOTE")
+        if note_pos >= 0:
+            start = max(0, note_pos - 120)
+            print("  ✅ Footnote fusionnée trouvée :")
+            print("-"*65)
+            print(enriched[start: note_pos + 250])
+            print("-"*65)
+            if "m [NOTE" in enriched:
+                print("  ⚠️  BUG DÉTECTÉ : m² parsé comme superscript !")
+            else:
+                print("  ✅ m² correctement préservé")
         else:
-            print("  ✅ m² correctement préservé (pas de fausse footnote)")
+            print("  ⚠️  Aucune NOTE fusionnée — footnotes non détectées.")
+            print(f"     Extrait du texte brut :\n{enriched[:500]}")
     else:
-        print("  ⚠️  Aucune NOTE fusionnée — footnotes non détectées.")
-        print(f"     Extrait du texte brut :\n{enriched[:500]}")
+        print("\n[2/3] Aperçu du texte arabe extrait...")
+        print(f"  Longueur texte : {len(parsed.enriched_text)} caractères")
+        print(f"  Extrait :\n{parsed.enriched_text[:400]}")
 
     # ── 3. Chunking ─────────────────────────────────────────────────
-    print("\n[3/3] Chunking hiérarchique...")
+    print("\n[3/3] Chunking...")
     doc_meta = {
         "source_file": Path(pdf_path).name,
-        "doc_type": "fiche_dgi",
-        "title": parsed.metadata.get("theme", Path(pdf_path).stem),
+        "doc_type":    "fiche_dgi" if langue == "fr" else "fiche_dgi_ar",
+        "title":       parsed.metadata.get("theme", Path(pdf_path).stem),
         "date_publication": parsed.metadata.get("date_maj"),
     }
     try:
-        chunks = chunk_fiche_dgi(parsed, doc_meta)
+        chunks = config["chunker"](parsed, doc_meta)
     except Exception as e:
         print(f"  ❌ Erreur chunking : {e}")
         return []
 
     print(f"\n  Total chunks : {len(chunks)}")
 
-    # Vérifier que chapitre est bien renseigné (bug corrigé)
-    with_chapitre = sum(1 for c in chunks if c.chapitre)
-    print(f"  Chunks avec chapitre renseigné : {with_chapitre}/{len(chunks)}")
-    if with_chapitre == 0:
-        print("  ⚠️  BUG : chapitre toujours null — pattern roman non détecté")
+    if langue == "fr":
+        with_chapitre = sum(1 for c in chunks if c.chapitre)
+        print(f"  Chunks avec chapitre renseigné : {with_chapitre}/{len(chunks)}")
+        if with_chapitre == 0:
+            print("  ⚠️  BUG : chapitre toujours null — pattern roman non détecté")
 
     print(f"\n  Détail des chunks :\n")
     for i, c in enumerate(chunks):
@@ -168,10 +185,12 @@ def test_single_file(pdf_path: str) -> list:
     print("="*65)
     print("RÉSUMÉ")
     print("="*65)
+    print(f"  Langue        : {config['label']}")
     print(f"  Thème         : {parsed.metadata.get('theme', 'N/A')}")
     print(f"  Chunks        : {len(chunks)}")
     print(f"  Footnotes     : {len(parsed.footnotes)} fusionnées inline")
-    print(f"  Surlignages   : {len(parsed.highlights)}")
+    if langue == "fr":
+        print(f"  Surlignages   : {len(parsed.highlights)}")
     print(f"  Taille moy.   : {avg:.0f} chars/chunk")
     print(f"  Refs légales  : {len(unique_refs)} uniques")
     for r in sorted(unique_refs)[:6]:
@@ -180,7 +199,7 @@ def test_single_file(pdf_path: str) -> list:
 
     # ── Sauvegarde rapport JSON ──────────────────────────────────────
     try:
-        report_path = save_test_report(pdf_path, parsed, chunks)
+        report_path = save_test_report(pdf_path, langue, parsed, chunks)
         print(f"\n📄 Rapport JSON : {report_path}")
     except Exception as e:
         print(f"\n⚠️  Rapport non sauvegardé : {e}")
@@ -194,62 +213,98 @@ def report_exists(pdf_path: Path) -> bool:
     return (report_dir / f"{pdf_path.stem}_report.json").exists()
 
 
-def main():
-    raw_dir = Path(DATA_RAW_DIR)
-    force   = "--force" in sys.argv or "--all" in sys.argv
-
-    if not raw_dir.exists():
-        print(f"❌ Dossier introuvable : {raw_dir}")
-        print("   → Crée data/raw/ et mets tes PDFs dedans.")
-        sys.exit(1)
-
-    # Cible explicite passée en argument ?
-    explicit = [a for a in sys.argv[1:] if not a.startswith("--")]
-    if explicit:
-        targets = [raw_dir / explicit[0]]
-        missing = [p for p in targets if not p.exists()]
-        if missing:
-            print(f"❌ Fichier introuvable : {missing[0]}")
-            sys.exit(1)
-    else:
+def _collect_pdfs() -> list:
+    """
+    Collecte tous les PDFs dans data/raw/fr/ et data/raw/ar/.
+    Retourne une liste de (pdf_path, langue).
+    """
+    collected = []
+    for lang, raw_dir in [("fr", DATA_RAW_FR_DIR), ("ar", DATA_RAW_AR_DIR)]:
+        raw_dir = Path(raw_dir)
+        if not raw_dir.exists():
+            print(f"  ⚠️  Dossier inexistant, ignoré : {raw_dir}")
+            continue
         pdfs = sorted(
             p for p in raw_dir.glob("*.pdf")
             if not p.name.startswith("~$") and not p.name.startswith(".")
         )
-        if not pdfs:
-            print(f"❌ Aucun PDF dans {raw_dir}")
+        for pdf in pdfs:
+            collected.append((pdf, lang))
+    return collected
+
+
+def _resolve_explicit_target(arg: str) -> tuple:
+    """
+    Résout un argument fichier en (path, langue).
+    Accepte : "nom.pdf", "fr/nom.pdf", "ar/nom.pdf"
+    """
+    # Préfixe explicite : fr/nom.pdf ou ar/nom.pdf
+    if arg.startswith("fr/"):
+        return Path(DATA_RAW_FR_DIR) / arg[3:], "fr"
+    if arg.startswith("ar/"):
+        return Path(DATA_RAW_AR_DIR) / arg[3:], "ar"
+
+    # Juste le nom : chercher dans fr/ puis ar/
+    for lang, raw_dir in [("fr", DATA_RAW_FR_DIR), ("ar", DATA_RAW_AR_DIR)]:
+        candidate = Path(raw_dir) / arg
+        if candidate.exists():
+            return candidate, lang
+
+    return None, None
+
+
+def main():
+    force = "--force" in sys.argv or "--all" in sys.argv
+
+    # Cible explicite passée en argument ?
+    explicit = [a for a in sys.argv[1:] if not a.startswith("--")]
+
+    if explicit:
+        path, lang = _resolve_explicit_target(explicit[0])
+        if path is None:
+            print(f"❌ Fichier introuvable : {explicit[0]}")
+            print("   Utilise fr/nom.pdf ou ar/nom.pdf pour être précis.")
             sys.exit(1)
+        test_single_file(str(path), lang)
+        return
 
-        # Séparer nouveaux fichiers et fichiers déjà traités
-        new_pdfs  = [p for p in pdfs if not report_exists(p)]
-        done_pdfs = [p for p in pdfs if report_exists(p)]
+    # Mode batch : tous les PDFs de fr/ et ar/
+    all_pdfs = _collect_pdfs()
+    if not all_pdfs:
+        print("❌ Aucun PDF trouvé dans data/raw/fr/ ou data/raw/ar/")
+        print("   Crée les dossiers et dépose tes PDFs dedans.")
+        sys.exit(1)
 
-        print(f"✅ {len(pdfs)} PDF(s) dans data/raw/ :")
-        for p in done_pdfs:
-            print(f"   ✔ {p.name}  (déjà traité)")
-        for p in new_pdfs:
-            print(f"   ★ {p.name}  (nouveau)")
+    new_pdfs  = [(p, l) for p, l in all_pdfs if not report_exists(p)]
+    done_pdfs = [(p, l) for p, l in all_pdfs if report_exists(p)]
 
-        if force:
-            targets = pdfs
-            print(f"\n  → Mode --force : (re)traitement de tous les PDFs.")
-        elif new_pdfs:
-            targets = new_pdfs
-            print(f"\n  → {len(new_pdfs)} nouveau(x) PDF(s) à traiter.")
+    print(f"✅ {len(all_pdfs)} PDF(s) trouvés :")
+    for p, l in done_pdfs:
+        print(f"   ✔ [{l}] {p.name}  (déjà traité)")
+    for p, l in new_pdfs:
+        print(f"   ★ [{l}] {p.name}  (nouveau)")
+
+    if force:
+        targets = all_pdfs
+        print(f"\n  → Mode --force : (re)traitement de tous les PDFs.")
+    elif new_pdfs:
+        targets = new_pdfs
+        print(f"\n  → {len(new_pdfs)} nouveau(x) PDF(s) à traiter.")
+        if done_pdfs:
             print(f"     (utilise --force pour re-traiter les {len(done_pdfs)} déjà faits)")
-        else:
-            print(f"\n  ✅ Tous les PDFs ont déjà été traités.")
-            print(f"     Utilise --force pour les re-traiter.")
-            sys.exit(0)
+    else:
+        print(f"\n  ✅ Tous les PDFs ont déjà été traités.")
+        print(f"     Utilise --force pour les re-traiter.")
+        sys.exit(0)
 
-        if "--first" in sys.argv:
-            targets = targets[:1]
-            print(f"  → Mode --first : test du 1er fichier uniquement.")
+    if "--first" in sys.argv:
+        targets = targets[:1]
+        print(f"  → Mode --first : test du 1er fichier uniquement.")
 
     # Lancer les tests
     all_chunks = []
-    for pdf in targets:
-        chunks = test_single_file(str(pdf))
+    for pdf, lang in targets:
+        chunks = test_single_file(str(pdf), lang)
         all_chunks.extend(chunks)
 
     if len(targets) > 1:
