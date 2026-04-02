@@ -21,6 +21,9 @@ dependencies = [
     "psycopg2-binary>=2.9.11",
     "numpy>=2.4.3",
     "tqdm>=4.66.0",
+    "paddlepaddle>=3.3.1",
+    "paddleocr>=3.4.0",
+    "easyocr>=1.7.2",
 ]
 
 [tool.hatch.build.targets.wheel]
