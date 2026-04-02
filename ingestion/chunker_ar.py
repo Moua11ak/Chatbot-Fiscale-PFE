@@ -1,13 +1,18 @@
 """
 Chunker pour les documents fiscaux arabes (DGI Tunisie).
 
-Structure réelle des bطاقات DGI arabes (observée sur les PDFs) :
+Structure réelle des بطاقات DGI arabes (observée sur les PDFs) :
   - Niveau 1 (chapitre) : chiffres romains + texte arabe  →  I -  II-  III-
     (identique aux fiches françaises, mais le texte qui suit est arabe)
-  - Niveau 2a (section) : tiret AVANT le numéro (artefact RTL) →  -1 تعريف  -2 الإحالات
+  - Niveau 2a (section) : plusieurs formats possibles selon la source :
+      PyMuPDF (RTL artifact)  →  -1 تعريف   -2 الإحالات
+      Tesseract (visuel)      →  1 -تعريف   2- الإحالات   1 تعريف (tiret parfois absent)
+    _normalize_rtl_markers unifie tout en "-N text" avant d'appliquer PATTERN_NUM_AR.
   - Niveau 2b : lettre arabe + tiret/em-dash →  أ –  ب –  ج –
   - Bloc références : المراجع القانونية: ... مراجع الفقه الإداري: ...
   - Fallback : chunk unique si aucune section détectée
+
+Source du texte : parser_ar.py (PyMuPDF + fallback Tesseract OCR).
 """
 import re
 from loguru import logger
@@ -19,15 +24,34 @@ from ingestion.parser_dgi import ParsedDocument
 # ── Niveau 1 : chiffres romains (même base que chunker_dgi, élargi aux caractères arabes) ──
 # Accepte "I -" (espace avant tiret) et "II-" (sans espace) car les deux apparaissent.
 PATTERN_ROMAN_AR = re.compile(
-    r'^((?:I{1,3}|IV|VI{0,3}|IX|X{1,3}|XI{1,3}|XIV|XV)\s*[.\-]\s+'
+    r'^((?:I{1,3}|IV|VI{0,3}|IX|X{1,3}|XI{1,3}|XIV|XV)\s*[.\-]\s*:?\s*'
     r'[\u0600-\u06FF\w][^\n]{2,})',
     re.MULTILINE,
 )
 
-# ── Niveau 2a : extraction RTL → le tiret est AVANT le numéro : "-1 تعريف" ──
-# Exclut "- القانون عدد..." (tiret sans numéro = puce) et "- 2 %" (espace entre tiret et chiffre).
+# ── Niveau 2a : sections numérotées — unifié après _normalize_rtl_markers ────
+# Après normalisation, les trois formes sont ramenées à "-N text" :
+#   PyMuPDF   :  -1 تعريف         (déjà bon)
+#   Tesseract :  1 -تعريف   →  -1 تعريف
+#               1- تعريف   →  -1 تعريف
+# Cas Tesseract sans tiret (tiret absent dans l'OCR) : capturé par l'alternative PATTERN_NUM_AR_NODASH.
 PATTERN_NUM_AR = re.compile(
     r'^(-\d+\s+[\u0600-\u06FF][^\n]{2,})',
+    re.MULTILINE | re.UNICODE,
+)
+
+# Alternative : "N arabictext" sans tiret (Tesseract supprime parfois le tiret).
+# [^\S\n]+ = espace/tab mais PAS saut de ligne → évite de capturer un numéro de note
+# seul sur sa ligne suivi de texte plusieurs lignes plus bas.
+# Exige ≥ 10 caractères sur la même ligne pour éviter les faux-positifs.
+PATTERN_NUM_AR_NODASH = re.compile(
+    r'^(\d+[^\S\n]+[\u0600-\u06FF][^\n]{10,})',
+    re.MULTILINE | re.UNICODE,
+)
+
+# ── Niveau 2c : §N / N. / N.N. + texte arabe (après normalisation) ──
+PATTERN_PARA_AR = re.compile(
+    r'^((?:§\s*\d+|\d+(?:\.\d+)*\.)\s+[\u0600-\u06FF][^\n]{2,})',
     re.MULTILINE | re.UNICODE,
 )
 
@@ -37,19 +61,15 @@ PATTERN_LETTER_AR = re.compile(
     re.MULTILINE | re.UNICODE,
 )
 
-# ── Blocs références légales ──────────────────────────────────────────────────
-# المراجع القانونية → jusqu'à مراجع الفقه الإداري, premier I–, ou fin de document
-LEGAL_REFS_BLOCK_AR = re.compile(
-    r'(المراجع\s+(?:القانونية|التشريعية|الضريبية)[^\n]*(?:\n|.)+?)'
-    r'(?=مراجع\s+الفقه|(?:I{1,3}|IV|VI{0,3}|IX|X{1,3})\s*[\s.\-]|\Z)',
-    re.DOTALL | re.UNICODE,
+# ── Blocs références légales (traités comme sections) ─────────
+PATTERN_LEGAL_REFS = re.compile(
+    r'(المراجع\s+(?:القانونية|التشريعية|الضريبية))',
+    re.UNICODE,
 )
 
-# مراجع الفقه الإداري → jusqu'à premier I– ou fin de document
-ADMIN_REFS_BLOCK_AR = re.compile(
-    r'(مراجع\s+الفقه[^\n]*(?:\n|.)+?)'
-    r'(?=(?:I{1,3}|IV|VI{0,3}|IX|X{1,3})\s*[\s.\-]|\Z)',
-    re.DOTALL | re.UNICODE,
+PATTERN_ADMIN_REFS = re.compile(
+    r'(مراجع\s+الفقه)',
+    re.UNICODE,
 )
 
 # ── Références légales arabes ─────────────────────────────────────────────────
@@ -72,22 +92,48 @@ def extract_legal_refs_ar(text: str) -> list:
     return list(set(LEGAL_REF_AR.findall(text)))
 
 
+def _extend_label(label: str, content: str) -> str:
+    """
+    EasyOCR sometimes splits a section heading across two lines, e.g.:
+      "-2 وجوبية\nالأصول أو النسخ الأصلية :"
+    The pattern only captured the first line.  If the next line looks like
+    a title continuation (short, Arabic-only, no section-marker prefix),
+    append it to produce the full heading.
+    """
+    lines = content.split('\n')
+    if len(lines) < 2:
+        return label
+    next_line = lines[1].strip()
+    if (
+        next_line
+        and len(next_line) < 70
+        and re.match(r'^[\u0600-\u06FF\s:،,.()\-]+$', next_line)
+        and not re.match(r'^\d', next_line)
+    ):
+        return label + ' ' + next_line
+    return label
+
+
 def _normalize_rtl_markers(text: str) -> str:
     """
-    Normalise les artefacts d'extraction RTL où PyMuPDF fragmente les marqueurs
-    de sections sur plusieurs lignes.
+    Ramène tous les formats de marqueurs de section à la forme canonique "-N text"
+    attendue par PATTERN_NUM_AR.
 
-    PyMuPDF extrait "1- تعريف" (visuellement) comme :
-        1
-        -
-         تعريف...
-    On les réunit en "-1 تعريف" pour que PATTERN_NUM_AR puisse les détecter.
-
-    Idem pour les lettres arabes : "أ\n–\n نظام" → "أ – نظام".
+    Cas gérés :
+      PyMuPDF (fragmenté) :  "1\\n-\\n text"   →  "-1 text"
+      Tesseract (1 ligne)  :  "1 -text"         →  "-1 text"
+                              "1- text"         →  "-1 text"
     """
-    # Sous-sections numérotées RTL : "1\n-\n text" → "-1 text"
+    # PyMuPDF : "1\n-\n text" → "-1 text"
     text = re.sub(
         r'^(\d+)\n\s*[-–—]\s*\n\s*',
+        r'-\1 ',
+        text,
+        flags=re.MULTILINE,
+    )
+    # Tesseract : "1 -text", "1- text", "1 -text" (sans espace après tiret) → "-1 text"
+    text = re.sub(
+        r'^(\d+)\s*[-–—]\s*(?=[\u0600-\u06FF])',
         r'-\1 ',
         text,
         flags=re.MULTILINE,
@@ -96,6 +142,20 @@ def _normalize_rtl_markers(text: str) -> str:
     text = re.sub(
         r'^([أبجدهوزحط])\n\s*[-–—]\s*\n\s*',
         r'\1 – ',
+        text,
+        flags=re.MULTILINE,
+    )
+    # Paragraphes §N : "§\n1\n text" → "§1 text"
+    text = re.sub(
+        r'^§\s*\n\s*(\d+)\s*\n\s*',
+        r'§\1 ',
+        text,
+        flags=re.MULTILINE,
+    )
+    # Sous-sections N. fragmentées : "2\n.\n text" → "2. text"
+    text = re.sub(
+        r'^(\d+(?:\.\d+)*)\n\s*\.\s*\n\s*',
+        r'\1. ',
         text,
         flags=re.MULTILINE,
     )
@@ -120,8 +180,16 @@ def detect_all_sections_ar(text: str) -> list:
         add("roman", m)
     for m in PATTERN_NUM_AR.finditer(text):
         add("num", m)
+    for m in PATTERN_NUM_AR_NODASH.finditer(text):
+        add("num", m)   # Tesseract : tiret absent dans l'OCR
+    for m in PATTERN_PARA_AR.finditer(text):
+        add("para", m)
     for m in PATTERN_LETTER_AR.finditer(text):
         add("letter", m)
+    for m in PATTERN_LEGAL_REFS.finditer(text):
+        add("refs", m)
+    for m in PATTERN_ADMIN_REFS.finditer(text):
+        add("refs", m)
 
     return sorted(found, key=lambda x: x[2])
 
@@ -168,17 +236,6 @@ def chunk_fiche_ar(
         logger.warning(f"Document arabe vide ou trop court : {doc_metadata['source_file']}")
         return []
 
-    # 1. Blocs de références légales (présents dans certains documents, absents dans d'autres)
-    for pattern, label in [
-        (LEGAL_REFS_BLOCK_AR, "المراجع القانونية"),
-        (ADMIN_REFS_BLOCK_AR, "مراجع الفقه الإداري"),
-    ]:
-        m = pattern.search(text)
-        if m:
-            c = make_chunk("المراجع", label, "refs", m.group(1).strip())
-            if c:
-                chunks.append(c)
-
     # 2. Détecter toutes les sections
     sections = detect_all_sections_ar(text)
 
@@ -202,6 +259,7 @@ def chunk_fiche_ar(
     for i, (level, label, pos) in enumerate(sections):
         next_pos = sections[i + 1][2] if i + 1 < len(sections) else len(text)
         content  = text[pos:next_pos]
+        label    = _extend_label(label, content)
 
         if level == "roman":
             current_roman = label
@@ -211,6 +269,10 @@ def chunk_fiche_ar(
                 c = make_chunk(label, label, "roman", content)
                 if c:
                     chunks.append(c)
+        elif level == "refs":
+            c = make_chunk("المراجع", label, "refs", content)
+            if c:
+                chunks.append(c)
         else:
             c = make_chunk(current_roman, label, level, content)
             if c:
