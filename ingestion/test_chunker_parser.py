@@ -141,8 +141,14 @@ def test_single_file(pdf_path: str, langue: str) -> list:
             print("  ⚠️  Aucune NOTE fusionnée — footnotes non détectées.")
             print(f"     Extrait du texte brut :\n{enriched[:500]}")
     else:
-        print("\n[2/3] Aperçu du texte arabe extrait...")
+        print("\n[2/3] Vérification du texte arabe extrait...")
         print(f"  Longueur texte : {len(parsed.enriched_text)} caractères")
+        import re as _re
+        remaining = _re.findall(r'\n[ \t]*(\d{1,2})[ \t]*\n', parsed.enriched_text)
+        if remaining:
+            print(f"  ⚠️  {len(remaining)} marqueur(s) de note isolé(s) encore présents : {remaining[:5]}")
+        else:
+            print("  ✅ Aucun marqueur de note isolé dans le texte")
         print(f"  Extrait :\n{parsed.enriched_text[:400]}")
 
     # ── 3. Chunking ─────────────────────────────────────────────────
@@ -192,6 +198,18 @@ def test_single_file(pdf_path: str, langue: str) -> list:
     if langue == "fr":
         print(f"  Surlignages   : {len(parsed.highlights)}")
     print(f"  Taille moy.   : {avg:.0f} chars/chunk")
+
+    if langue == "ar" and chunks:
+        import re as _re
+        sizes = [len(c.text) for c in chunks]
+        oversized = [c for c in chunks if len(c.text) > 1500]
+        bleed = [c for c in chunks if _re.search(r'\n[ \t]*\d{1,2}[ \t]*\n', c.text)]
+        placeholder_nums = [c for c in chunks if c.article_num in ("num", "para", "roman", "letter", "refs")]
+        print(f"  Taille min/max: {min(sizes)} / {max(sizes)} chars")
+        print(f"  {'⚠️ ' + str(len(oversized)) + ' chunk(s) > 1500 chars' if oversized else '✅ Tous les chunks ≤ 1500 chars'}")
+        print(f"  {'⚠️ ' + str(len(bleed)) + ' chunk(s) avec marqueurs de note résiduels' if bleed else '✅ Aucun marqueur de note dans les chunks'}")
+        print(f"  {'⚠️ ' + str(len(placeholder_nums)) + ' chunk(s) avec article_num générique' if placeholder_nums else '✅ article_num renseigné sur tous les chunks'}")
+
     print(f"  Refs légales  : {len(unique_refs)} uniques")
     for r in sorted(unique_refs)[:6]:
         print(f"    → {r.strip()}")
