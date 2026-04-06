@@ -1,35 +1,22 @@
 """
-Parser pour les documents fiscaux arabes (DGI Tunisie).
-  - Extraction texte via EasyOCR (ar + fr) — modèle LSTM, meilleure précision arabe
-  - EasyOCR retourne des bounding-boxes par région → blocs positionnés utilisables
-    directement par detect_footnote_blocks (coordonnées y0/y1 en points PDF)
-  - Détection footnotes par seuil vertical adaptatif (50 % / 72 % de hauteur de page)
-  - Fusion footnotes inline : [ملاحظة قانونية: ...]
-  - Extraction surlignages PDF
-  - Retourne le même ParsedDocument pour compatibilité pipeline
+Parser pour les documents fiscaux arabes (DGI Tunisie) — pdftotext (Poppler).
+
+Pourquoi pdftotext :
+  Les PDFs arabes DGI utilisent des encodages de polices personnalisés que
+  PyMuPDF restitue sous forme de "Arabic Presentation Forms" dans le mauvais
+  ordre.  pdftotext (Poppler) lit le même CMap de police qu'un navigateur PDF
+  et produit du texte arabe dans l'ordre logique — comme un copier-coller.
+
+Prérequis (WSL/Ubuntu) :
+    sudo apt install poppler-utils
+
+Zéro modèle IA, zéro téléchargement, ~5 MB RAM.
 """
-import io
 import re
-
-import fitz
-import numpy as np
+import subprocess
 from loguru import logger
-from PIL import Image
 
-from ingestion.parser_dgi import (
-    ParsedDocument,
-    Footnote,
-    SUPERSCRIPT_PATTERN,
-    extract_highlights,
-    detect_footnote_blocks,
-    normalize_superscript,
-)
-
-# Sections de références structurées — ne pas traiter comme footnotes
-_REFS_HEADER_RE = re.compile(
-    r'المراجع\s+(?:القانونية|التشريعية|الضريبية)|مراجع\s+الفقه',
-    re.UNICODE,
-)
+from ingestion.parser_dgi import ParsedDocument, Footnote
 
 # ── Chiffres arabes-indiens → occidentaux ────────────────────────────────────
 _AR_DIGIT_MAP = {
@@ -44,7 +31,52 @@ def _normalize_ar_digits(text: str) -> str:
     return text
 
 
-# ── Patterns footnotes arabes ─────────────────────────────────────────────────
+# ── Caractères de contrôle BiDi ajoutés par pdftotext ────────────────────────
+# pdftotext injecte ces marqueurs invisibles au début/fin de chaque run RTL.
+# Ils apparaissent en début de ligne et cassent les regex ^-anchored du chunker.
+_BIDI_CONTROLS = str.maketrans('', '', (
+    '\u200e'  # LEFT-TO-RIGHT MARK
+    '\u200f'  # RIGHT-TO-LEFT MARK
+    '\u200b'  # ZERO WIDTH SPACE
+    '\u200c'  # ZERO WIDTH NON-JOINER
+    '\u200d'  # ZERO WIDTH JOINER
+    '\u202a'  # LEFT-TO-RIGHT EMBEDDING
+    '\u202b'  # RIGHT-TO-LEFT EMBEDDING  ← pdftotext en ajoute beaucoup
+    '\u202c'  # POP DIRECTIONAL FORMATTING
+    '\u202d'  # LEFT-TO-RIGHT OVERRIDE
+    '\u202e'  # RIGHT-TO-LEFT OVERRIDE
+    '\u2066'  # LEFT-TO-RIGHT ISOLATE
+    '\u2067'  # RIGHT-TO-LEFT ISOLATE
+    '\u2068'  # FIRST STRONG ISOLATE
+    '\u2069'  # POP DIRECTIONAL ISOLATE
+    '\ufeff'  # BYTE ORDER MARK
+))
+
+
+def _strip_bidi(text: str) -> str:
+    """Supprime les caractères de contrôle BiDi ajoutés par pdftotext."""
+    return text.translate(_BIDI_CONTROLS)
+
+
+# ── Métadonnées ───────────────────────────────────────────────────────────────
+_META_PATTERNS = {
+    "theme":         r'الموضوع\s*:\s*(.+)',
+    "fiche_num":     r'بطاقة\s+(?:وثائقية|توثيقية)\s*[-–]\s*(\d+)',
+    "date_creation": r'تاريخ\s+(?:إعداد\s+)?البطاقة\s*:\s*(.+)',
+    "date_maj":      r'تاريخ\s+(?:تحيين\s+البطاقة|التحديث)\s*:\s*(?:\n\s*)?([^\n]+)',
+}
+
+
+def _extract_metadata_ar(text: str) -> dict:
+    metadata = {}
+    for key, pattern in _META_PATTERNS.items():
+        m = re.search(pattern, text)
+        if m:
+            metadata[key] = m.group(1).strip()
+    return metadata
+
+
+# ── Footnotes arabes ──────────────────────────────────────────────────────────
 FOOTNOTE_LINE_PATTERN_AR = re.compile(
     r'^([٠-٩]+|\d+)\s+([^\d\-.\s][^\n]{9,})',
     re.MULTILINE,
@@ -64,86 +96,10 @@ LEGAL_REF_PATTERN_AR = re.compile(
     re.UNICODE,
 )
 
-# ── Métadonnées ───────────────────────────────────────────────────────────────
-_META_PATTERNS = {
-    "theme":         r'الموضوع\s*:\s*(.+)',
-    "fiche_num":     r'بطاقة\s+(?:وثائقية|توثيقية)\s*[-–]\s*(\d+)',
-    "date_creation": r'تاريخ\s+(?:إعداد\s+)?البطاقة\s*:\s*(.+)',
-    "date_maj":      r'تاريخ\s+(?:تحيين\s+البطاقة|التحديث)\s*:\s*(?:\n\s*)?([^\n]+)',
-}
-
-# ── Détection des vrais blocs footnotes ──────────────────────────────────────
-# Matches un bloc qui commence par un numéro (converti en occidental) puis un
-# caractère qui n'est pas un tiret/point/espace — c'est-à-dire un vrai début
-# de note de bas de page.  Les en-têtes de section ("2 -وجوبية...") échouent
-# ce test car ils commencent par "-" après le numéro.
-_ACTUAL_FN_BLOCK_RE = re.compile(
-    r'^([٠-٩0-9]+)\s+[^\d\-.\s\u200f\u200e]',
-    re.UNICODE,
-)
-
-# ── EasyOCR singleton ─────────────────────────────────────────────────────────
-_OCR_DPI    = 200
-_OCR_READER = None
-
-
-def _get_reader():
-    """Charge EasyOCR une seule fois (long au premier appel)."""
-    global _OCR_READER
-    if _OCR_READER is None:
-        import easyocr
-        logger.info("Chargement EasyOCR (ar + fr)…")
-        _OCR_READER = easyocr.Reader(['ar', 'en'], gpu=False, verbose=False)
-        logger.info("EasyOCR prêt.")
-    return _OCR_READER
-
-
-# ── Extraction principale ─────────────────────────────────────────────────────
-
-def _extract_page_blocks(page) -> list:
-    """
-    Extrait les blocs texte d'une page via EasyOCR.
-
-    EasyOCR détecte des régions de texte avec bounding-boxes précises →
-    chaque région devient un bloc {text, y0, y1, x0} en coordonnées PDF (points),
-    triés top→bottom pour que detect_footnote_blocks fonctionne correctement.
-
-    Confidence minimum : 0.2  (bas volontairement — le texte arabe faiblement
-    contrasté peut avoir des scores modestes mais rester lisible).
-    """
-    pix   = page.get_pixmap(dpi=_OCR_DPI)
-    img   = Image.open(io.BytesIO(pix.tobytes("png")))
-    arr   = np.array(img)
-
-    # Facteurs pixels → points PDF
-    sy = page.rect.height / pix.height
-    sx = page.rect.width  / pix.width
-
-    reader  = _get_reader()
-    results = reader.readtext(arr, detail=1, paragraph=False)
-    # results : [([[x1,y1],[x2,y1],[x2,y2],[x1,y2]], "text", confidence), ...]
-
-    blocks = []
-    for bbox, text, conf in results:
-        if conf < 0.2 or not text.strip():
-            continue
-        y0 = min(p[1] for p in bbox) * sy
-        y1 = max(p[1] for p in bbox) * sy
-        x0 = min(p[0] for p in bbox) * sx
-        blocks.append({"text": text.strip(), "y0": y0, "y1": y1, "x0": x0})
-
-    if not blocks:
-        logger.warning(f"EasyOCR : aucun texte extrait (page rect={page.rect})")
-
-    return sorted(blocks, key=lambda b: b["y0"])
-
-
-# ── Footnotes ─────────────────────────────────────────────────────────────────
 
 def _parse_footnote_text_ar(text: str, page_num: int) -> list:
     footnotes = []
-    normalized = _normalize_ar_digits(normalize_superscript(text))
-    for match in FOOTNOTE_LINE_PATTERN_AR.finditer(normalized):
+    for match in FOOTNOTE_LINE_PATTERN_AR.finditer(text):
         num  = match.group(1).strip()
         note = match.group(2).strip()
         refs = LEGAL_REF_PATTERN_AR.findall(note)
@@ -152,114 +108,75 @@ def _parse_footnote_text_ar(text: str, page_num: int) -> list:
     return footnotes
 
 
-def _merge_footnotes_inline_ar(main_text: str, footnotes: list) -> str:
-    if not footnotes:
-        return main_text
+# ── Extraction via pdftotext ──────────────────────────────────────────────────
 
-    fn_dict = {fn.number: fn for fn in footnotes}
+def _run_pdftotext(filepath: str) -> str:
+    """
+    Appelle pdftotext (Poppler) et retourne le texte extrait.
+    pdftotext lit le ToUnicode CMap de la police et restitue les caractères
+    arabes dans l'ordre logique — identique au copier-coller dans un lecteur PDF.
 
-    def replace_sup(match):
-        raw = match.group(1)
-        if match.start() > 0 and main_text[match.start() - 1].isdigit():
-            return ""
-        num = normalize_superscript(raw)
-        if num in fn_dict:
-            fn = fn_dict[num]
-            refs = f" [{', '.join(fn.legal_refs)}]" if fn.legal_refs else ""
-            return f" [ملاحظة قانونية{refs}: {fn.text}]"
-        return raw
+    Installe si absent : sudo apt install poppler-utils
+    """
+    cmd = [
+        'pdftotext',
+        '-enc', 'UTF-8',   # sortie en UTF-8
+        '-nopgbrk',        # pas de saut de page \f entre les pages
+        filepath,
+        '-',               # sortie sur stdout
+    ]
 
-    return SUPERSCRIPT_PATTERN.sub(replace_sup, main_text)
+    try:
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            errors='replace',
+        )
+    except FileNotFoundError:
+        raise RuntimeError(
+            "pdftotext introuvable.\n"
+            "Installe Poppler : sudo apt install poppler-utils"
+        )
 
+    if result.returncode != 0:
+        logger.warning(f"pdftotext a retourné code {result.returncode} : {result.stderr.strip()}")
 
-# ── Métadonnées ───────────────────────────────────────────────────────────────
-
-def _extract_metadata_ar(first_page_text: str) -> dict:
-    metadata = {}
-    for key, pattern in _META_PATTERNS.items():
-        m = re.search(pattern, first_page_text)
-        if m:
-            metadata[key] = m.group(1).strip()
-    return metadata
+    return result.stdout
 
 
 # ── Parser principal ──────────────────────────────────────────────────────────
 
 def parse_fiche_ar(filepath: str) -> ParsedDocument:
     """
-    Parse un document fiscal arabe (PDF) via EasyOCR.
-    Retourne un ParsedDocument compatible avec le reste du pipeline.
+    Parse un document fiscal arabe (PDF) via pdftotext (Poppler).
+    Retourne un ParsedDocument compatible avec chunker_ar.py.
     """
-    logger.info(f"Parsing arabe (EasyOCR) : {filepath}")
+    logger.info(f"Parsing arabe (pdftotext) : {filepath}")
 
-    doc         = fitz.open(filepath)
-    page_height = doc[0].rect.height
+    raw_text = _run_pdftotext(filepath)
 
-    all_main_text  = []
-    all_footnotes  = []
-    all_highlights = extract_highlights(doc)
+    if not raw_text.strip():
+        logger.warning("pdftotext n'a rien extrait — PDF peut-être scanné ou protégé")
 
-    for page_num, page in enumerate(doc):
-        blocks = _extract_page_blocks(page)
-        main_blocks, foot_blocks = detect_footnote_blocks(blocks, page_height)
+    raw_text = _normalize_ar_digits(raw_text)
+    raw_text = _strip_bidi(raw_text)
 
-        # Récupère المراجع القانونية / مراجع الفقه classés à tort en footnotes.
-        _REAL_FN_RE = re.compile(r'^(\d+|[¹²³⁴⁵⁶⁷⁸⁹⁰]+)\s+\S')
-        if any(_REFS_HEADER_RE.search(b["text"]) for b in foot_blocks):
-            real_fn_idx = next(
-                (i for i, b in enumerate(foot_blocks) if _REAL_FN_RE.match(b["text"])),
-                len(foot_blocks),
-            )
-            refs_rescued = foot_blocks[:real_fn_idx]
-            foot_blocks  = foot_blocks[real_fn_idx:]
-            main_blocks  = sorted(main_blocks + refs_rescued, key=lambda b: b["y0"])
+    metadata  = _extract_metadata_ar(raw_text)
+    footnotes = _parse_footnote_text_ar(raw_text, page_num=0)
 
-        # Parse footnotes first so we know which foot_blocks are real footnotes.
-        foot_text      = "\n".join(b["text"] for b in foot_blocks)
-        page_footnotes = _parse_footnote_text_ar(foot_text, page_num)
-        all_footnotes.extend(page_footnotes)
-
-        # Rescue foot_blocks that were NOT parsed as actual footnotes.
-        # Root cause: detect_footnote_blocks uses "^\d+\s+\S" to locate the
-        # footnote zone, which also matches section headings like "2 -وجوبية...".
-        # Any block that doesn't correspond to a real footnote number belongs in
-        # the main text (e.g. section headings, body paragraphs near page bottom).
-        if foot_blocks:
-            if not page_footnotes:
-                # No real footnotes on this page → everything was misclassified.
-                main_blocks = sorted(main_blocks + foot_blocks, key=lambda b: b["y0"])
-            else:
-                fn_numbers = {fn.number for fn in page_footnotes}
-                rescued, kept = [], []
-                for b in foot_blocks:
-                    norm = _normalize_ar_digits(b["text"])
-                    m    = _ACTUAL_FN_BLOCK_RE.match(norm)
-                    if m and m.group(1) in fn_numbers:
-                        kept.append(b)
-                    else:
-                        rescued.append(b)
-                if rescued:
-                    main_blocks = sorted(main_blocks + rescued, key=lambda b: b["y0"])
-
-        all_main_text.append("\n".join(b["text"] for b in main_blocks))
-
-    raw_text      = "\n\n".join(all_main_text)
-    metadata      = _extract_metadata_ar(all_main_text[0] if all_main_text else "")
-    enriched_text = _merge_footnotes_inline_ar(raw_text, all_footnotes)
-
-    doc.close()
-
+    n_chars = len(raw_text)
     logger.success(
-        f"OK (arabe/EasyOCR) : {len(all_main_text)} pages | "
-        f"{len(all_footnotes)} footnotes | "
-        f"{len(all_highlights)} surlignages | "
+        f"OK (pdftotext) : {n_chars} chars | "
+        f"{len(footnotes)} footnotes | "
         f"thème: {metadata.get('theme', 'N/A')}"
     )
 
     return ParsedDocument(
         raw_text=raw_text,
-        enriched_text=enriched_text,
-        footnotes=all_footnotes,
-        highlights=all_highlights,
+        enriched_text=raw_text,
+        footnotes=footnotes,
+        highlights=[],
         metadata=metadata,
     )
