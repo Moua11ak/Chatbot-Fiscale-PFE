@@ -5,17 +5,23 @@ en changeant juste LLM_PROVIDER dans .env.
 """
 from loguru import logger
 from config.settings import LLM_PROVIDER, LLM_MODEL, MISTRAL_API_KEY, OPENAI_API_KEY, MAX_TOKENS, TEMPERATURE
+import os
+
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "")
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
 
 def get_llm_response(prompt: str, system_prompt: str = "") -> str:
     """
     Envoie un prompt au LLM configuré et retourne la réponse.
-    Compatible Mistral API, OpenAI API, et Ollama (local).
+    Compatible Mistral API, OpenAI API, OpenRouter, et Ollama (local).
     """
     if LLM_PROVIDER == "mistral":
         return _call_mistral(prompt, system_prompt)
     elif LLM_PROVIDER == "openai":
         return _call_openai(prompt, system_prompt)
+    elif LLM_PROVIDER == "openrouter":
+        return _call_openrouter(prompt, system_prompt)
     elif LLM_PROVIDER == "ollama":
         return _call_ollama(prompt, system_prompt)
     else:
@@ -41,6 +47,23 @@ def _call_mistral(prompt: str, system_prompt: str) -> str:
 def _call_openai(prompt: str, system_prompt: str) -> str:
     from openai import OpenAI
     client = OpenAI(api_key=OPENAI_API_KEY)
+    messages = []
+    if system_prompt:
+        messages.append({"role": "system", "content": system_prompt})
+    messages.append({"role": "user", "content": prompt})
+    response = client.chat.completions.create(
+        model=LLM_MODEL,
+        messages=messages,
+        max_tokens=MAX_TOKENS,
+        temperature=TEMPERATURE,
+    )
+    return response.choices[0].message.content
+
+
+def _call_openrouter(prompt: str, system_prompt: str) -> str:
+    """Appel via OpenRouter (proxy OpenAI-compatible — accès multi-modèles)."""
+    from openai import OpenAI
+    client = OpenAI(api_key=OPENROUTER_API_KEY, base_url=OPENROUTER_BASE_URL)
     messages = []
     if system_prompt:
         messages.append({"role": "system", "content": system_prompt})
