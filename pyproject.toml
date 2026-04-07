@@ -27,6 +27,7 @@ dependencies = [
     "marker-pdf>=1.10.2",
     "arabic-reshaper>=3.0.0",
     "python-bidi>=0.6.7",
+    "streamlit>=1.56.0",
 ]
 
 [tool.hatch.build.targets.wheel]
