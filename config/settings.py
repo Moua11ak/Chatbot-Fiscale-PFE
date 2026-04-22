@@ -10,8 +10,9 @@ load_dotenv()
 # ── Paths ──────────────────────────────────────────────────────────────────
 BASE_DIR        = Path(__file__).resolve().parent.parent
 DATA_RAW_DIR    = BASE_DIR / "data" / "raw"
-DATA_RAW_FR_DIR = BASE_DIR / "data" / "raw" / "fr"
-DATA_RAW_AR_DIR = BASE_DIR / "data" / "raw" / "ar"
+DATA_RAW_FR_DIR     = BASE_DIR / "data" / "raw" / "fr"
+DATA_RAW_AR_DIR     = BASE_DIR / "data" / "raw" / "ar"
+DATA_RAW_OTHERS_DIR = BASE_DIR / "data" / "raw" / "others"
 DATA_CHUNKS_DIR = BASE_DIR / "data" / "processed" / "chunks"
 DATA_EMBED_DIR  = BASE_DIR / "data" / "processed" / "embeddings"
 
@@ -40,6 +41,20 @@ MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY", "")
 OPENAI_API_KEY  = os.getenv("OPENAI_API_KEY", "")
 MAX_TOKENS      = int(os.getenv("MAX_TOKENS", 1000))
 TEMPERATURE     = float(os.getenv("TEMPERATURE", 0.1))
+
+# ── Groq (LLM chunking — legacy) ──────────────────────────────────────────
+GROQ_API_KEY      = os.getenv("GROQ_API_KEY", "")
+GROQ_CHUNK_MODEL  = os.getenv("GROQ_CHUNK_MODEL", "llama-3.3-70b-versatile")
+
+# ── OpenRouter (LLM chunking — actif) ─────────────────────────────────────
+# OpenRouter agrège des centaines de modèles dont plusieurs gratuits.
+# Modèles gratuits recommandés pour l'arabe :
+#   meta-llama/llama-4-scout:free       ← bon arabe, MoE rapide
+#   meta-llama/llama-3.3-70b-instruct:free
+#   qwen/qwen3-30b-a3b:free             ← excellent arabe
+OPENROUTER_API_KEY     = os.getenv("OPENROUTER_API_KEY", "")
+OPENROUTER_BASE_URL    = "https://openrouter.ai/api/v1"
+OPENROUTER_CHUNK_MODEL = os.getenv("OPENROUTER_CHUNK_MODEL", "meta-llama/llama-3.3-70b-instruct:free")
 
 # ── Retrieval ─────────────────────────────────────────────────────────────
 TOP_K_RETRIEVAL = int(os.getenv("TOP_K_RETRIEVAL", "10"))
