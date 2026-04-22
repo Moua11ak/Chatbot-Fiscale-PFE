@@ -2,13 +2,14 @@
 Script de test réel sur tes données — bilingue fr/ar.
 Lance depuis la racine du projet :
 
-    python ingestion/test_chunker_parser.py              # nouveaux PDFs seulement (fr + ar)
-    python ingestion/test_chunker_parser.py --all        # (re)teste tous les PDFs
-    python ingestion/test_chunker_parser.py --force      # idem --all
-    python ingestion/test_chunker_parser.py nom.pdf      # teste un fichier (cherche dans fr/ et ar/)
-    python ingestion/test_chunker_parser.py fr/nom.pdf   # teste un fichier français précis
-    python ingestion/test_chunker_parser.py ar/nom.pdf   # teste un fichier arabe précis
-    python ingestion/test_chunker_parser.py --first      # 1er nouveau PDF uniquement
+    python ingestion/test_chunker_parser.py                    # nouveaux PDFs seulement (fr + ar + others)
+    python ingestion/test_chunker_parser.py --all             # (re)teste tous les PDFs
+    python ingestion/test_chunker_parser.py --force           # idem --all
+    python ingestion/test_chunker_parser.py nom.pdf           # teste un fichier (cherche dans fr/, ar/, others/)
+    python ingestion/test_chunker_parser.py fr/nom.pdf        # teste un fichier français précis
+    python ingestion/test_chunker_parser.py ar/nom.pdf        # teste un fichier arabe précis
+    python ingestion/test_chunker_parser.py others/nom.pdf    # teste un autre document
+    python ingestion/test_chunker_parser.py --first           # 1er nouveau PDF uniquement
 
 Logique incrémentale :
     Un PDF est "déjà traité" si son rapport JSON existe dans
@@ -27,12 +28,30 @@ from ingestion.parser_dgi import parse_fiche_dgi
 from ingestion.parser_ar import parse_fiche_ar
 from ingestion.chunker_dgi import chunk_fiche_dgi
 from ingestion.chunker_ar import chunk_fiche_ar
-from config.settings import DATA_RAW_FR_DIR, DATA_RAW_AR_DIR, DATA_CHUNKS_DIR
+from ingestion.chunker_other import chunk_document_other
+from ingestion.chunker_llm import chunk_with_llm
+from ingestion.chunker_docling import chunk_with_docling
+from config.settings import DATA_RAW_FR_DIR, DATA_RAW_AR_DIR, DATA_RAW_OTHERS_DIR, DATA_CHUNKS_DIR
 
-# Routing par langue
+# Routing par langue / type de document
 LANG_CONFIG = {
-    "fr": {"parser": parse_fiche_dgi, "chunker": chunk_fiche_dgi, "label": "Français"},
-    "ar": {"parser": parse_fiche_ar,  "chunker": chunk_fiche_ar,  "label": "Arabe"},
+    "fr":     {"parser": parse_fiche_dgi,      "chunker": chunk_fiche_dgi,       "label": "Français",       "doc_type": "fiche_dgi"},
+    "ar":     {"parser": parse_fiche_ar,        "chunker": chunk_fiche_ar,        "label": "Arabe",          "doc_type": "fiche_dgi_ar"},
+    "others": {"parser": parse_fiche_dgi,       "chunker": chunk_document_other,  "label": "Autre document", "doc_type": "document_autre"},
+}
+
+# Routing Docling (activé via --docling) — détection visuelle des titres arabes
+LANG_CONFIG_DOCLING = {
+    "fr":     {"parser": parse_fiche_dgi,  "chunker": chunk_with_docling, "label": "Français (Docling)",       "doc_type": "fiche_dgi"},
+    "ar":     {"parser": parse_fiche_ar,   "chunker": chunk_with_docling, "label": "Arabe (Docling)",           "doc_type": "fiche_dgi_ar"},
+    "others": {"parser": parse_fiche_dgi,  "chunker": chunk_with_docling, "label": "Autre document (Docling)",  "doc_type": "document_autre"},
+}
+
+# Routing LLM OpenRouter (activé via --llm)
+LANG_CONFIG_LLM = {
+    "fr":     {"parser": parse_fiche_dgi,  "chunker": chunk_with_llm, "label": "Français (LLM)",       "doc_type": "fiche_dgi"},
+    "ar":     {"parser": parse_fiche_ar,   "chunker": chunk_with_llm, "label": "Arabe (LLM)",           "doc_type": "fiche_dgi_ar"},
+    "others": {"parser": parse_fiche_dgi,  "chunker": chunk_with_llm, "label": "Autre document (LLM)",  "doc_type": "document_autre"},
 }
 
 
@@ -140,7 +159,7 @@ def test_single_file(pdf_path: str, langue: str) -> list:
         else:
             print("  ⚠️  Aucune NOTE fusionnée — footnotes non détectées.")
             print(f"     Extrait du texte brut :\n{enriched[:500]}")
-    else:
+    elif langue == "ar":
         print("\n[2/3] Vérification du texte arabe extrait...")
         print(f"  Longueur texte : {len(parsed.enriched_text)} caractères")
         import re as _re
@@ -150,28 +169,41 @@ def test_single_file(pdf_path: str, langue: str) -> list:
         else:
             print("  ✅ Aucun marqueur de note isolé dans le texte")
         print(f"  Extrait :\n{parsed.enriched_text[:400]}")
+    else:  # others
+        print("\n[2/3] Aperçu du texte extrait...")
+        print(f"  Longueur texte : {len(parsed.enriched_text)} caractères")
+        print(f"  Extrait :\n{parsed.enriched_text[:500]}")
 
     # ── 3. Chunking ─────────────────────────────────────────────────
     print("\n[3/3] Chunking...")
     doc_meta = {
         "source_file": Path(pdf_path).name,
-        "doc_type":    "fiche_dgi" if langue == "fr" else "fiche_dgi_ar",
+        "doc_type":    LANG_CONFIG[langue]["doc_type"],
         "title":       parsed.metadata.get("theme", Path(pdf_path).stem),
         "date_publication": parsed.metadata.get("date_maj"),
     }
     try:
-        chunks = config["chunker"](parsed, doc_meta)
+        needs_path = getattr(config["chunker"], "__name__", "") == "chunk_with_docling"
+        extra_kwargs = {"pdf_path": pdf_path} if needs_path else {}
+        chunks = config["chunker"](parsed, doc_meta, **extra_kwargs)
     except Exception as e:
         print(f"  ❌ Erreur chunking : {e}")
         return []
 
     print(f"\n  Total chunks : {len(chunks)}")
 
-    if langue == "fr":
+    if langue in ("fr", "others"):
         with_chapitre = sum(1 for c in chunks if c.chapitre)
         print(f"  Chunks avec chapitre renseigné : {with_chapitre}/{len(chunks)}")
-        if with_chapitre == 0:
+        if langue == "fr" and with_chapitre == 0:
             print("  ⚠️  BUG : chapitre toujours null — pattern roman non détecté")
+        if langue == "others":
+            window_chunks = sum(1 for c in chunks if c.article_num == "window")
+            struct_chunks = len(chunks) - window_chunks
+            if window_chunks:
+                print(f"  ⚠️  {window_chunks} chunk(s) via sliding window (structure non détectée)")
+            else:
+                print(f"  ✅ {struct_chunks} chunk(s) via structure détectée (articles/sections/titres)")
 
     print(f"\n  Détail des chunks :\n")
     for i, c in enumerate(chunks):
@@ -237,7 +269,7 @@ def _collect_pdfs() -> list:
     Retourne une liste de (pdf_path, langue).
     """
     collected = []
-    for lang, raw_dir in [("fr", DATA_RAW_FR_DIR), ("ar", DATA_RAW_AR_DIR)]:
+    for lang, raw_dir in [("fr", DATA_RAW_FR_DIR), ("ar", DATA_RAW_AR_DIR), ("others", DATA_RAW_OTHERS_DIR)]:
         raw_dir = Path(raw_dir)
         if not raw_dir.exists():
             print(f"  ⚠️  Dossier inexistant, ignoré : {raw_dir}")
@@ -256,14 +288,16 @@ def _resolve_explicit_target(arg: str) -> tuple:
     Résout un argument fichier en (path, langue).
     Accepte : "nom.pdf", "fr/nom.pdf", "ar/nom.pdf"
     """
-    # Préfixe explicite : fr/nom.pdf ou ar/nom.pdf
+    # Préfixe explicite : fr/nom.pdf, ar/nom.pdf, others/nom.pdf
     if arg.startswith("fr/"):
         return Path(DATA_RAW_FR_DIR) / arg[3:], "fr"
     if arg.startswith("ar/"):
         return Path(DATA_RAW_AR_DIR) / arg[3:], "ar"
+    if arg.startswith("others/"):
+        return Path(DATA_RAW_OTHERS_DIR) / arg[7:], "others"
 
-    # Juste le nom : chercher dans fr/ puis ar/
-    for lang, raw_dir in [("fr", DATA_RAW_FR_DIR), ("ar", DATA_RAW_AR_DIR)]:
+    # Juste le nom : chercher dans fr/, ar/, others/
+    for lang, raw_dir in [("fr", DATA_RAW_FR_DIR), ("ar", DATA_RAW_AR_DIR), ("others", DATA_RAW_OTHERS_DIR)]:
         candidate = Path(raw_dir) / arg
         if candidate.exists():
             return candidate, lang
@@ -272,7 +306,17 @@ def _resolve_explicit_target(arg: str) -> tuple:
 
 
 def main():
-    force = "--force" in sys.argv or "--all" in sys.argv
+    force       = "--force"   in sys.argv or "--all" in sys.argv
+    use_llm     = "--llm"     in sys.argv
+    use_docling = "--docling" in sys.argv
+
+    global LANG_CONFIG
+    if use_docling:
+        LANG_CONFIG = LANG_CONFIG_DOCLING
+        print("🔍 Mode Docling activé (détection visuelle des titres)")
+    elif use_llm:
+        LANG_CONFIG = LANG_CONFIG_LLM
+        print("🤖 Mode LLM activé (OpenRouter)")
 
     # Cible explicite passée en argument ?
     explicit = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -281,7 +325,7 @@ def main():
         path, lang = _resolve_explicit_target(explicit[0])
         if path is None:
             print(f"❌ Fichier introuvable : {explicit[0]}")
-            print("   Utilise fr/nom.pdf ou ar/nom.pdf pour être précis.")
+            print("   Utilise fr/nom.pdf, ar/nom.pdf ou others/nom.pdf pour être précis.")
             sys.exit(1)
         test_single_file(str(path), lang)
         return
@@ -289,7 +333,7 @@ def main():
     # Mode batch : tous les PDFs de fr/ et ar/
     all_pdfs = _collect_pdfs()
     if not all_pdfs:
-        print("❌ Aucun PDF trouvé dans data/raw/fr/ ou data/raw/ar/")
+        print("❌ Aucun PDF trouvé dans data/raw/fr/, data/raw/ar/ ou data/raw/others/")
         print("   Crée les dossiers et dépose tes PDFs dedans.")
         sys.exit(1)
 
