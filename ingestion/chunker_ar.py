@@ -66,6 +66,141 @@ PATTERN_LETTER_AR = re.compile(
     re.MULTILINE | re.UNICODE,
 )
 
+# ── Titres de section préfixés par un tiret ───────────────────────────────────
+# Observé dans les fiches DGI arabes : les titres de sections sont en gras
+# et précédés d'un tiret, ex: "- تعريف:" / "- دور وأهداف التسجيل:"
+# pdftotext ne préserve pas le gras mais conserve le tiret en début de ligne.
+# Contraintes :
+#   - ligne commençant par "- " suivi d'un caractère arabe (pas un chiffre)
+#   - 3 à 70 caractères après le tiret
+#   - se termine par ":" (marqueur fiable des titres de section dans ce format)
+#   - ligne entière ($ ancre de fin de ligne)
+PATTERN_DASH_TITLE_AR = re.compile(
+    r'^([\u0600-\u06FF][\u0600-\u06FF\s\u0640\(\)،]{2,65})\s*:\s*-?\s*$',
+    re.MULTILINE | re.UNICODE,
+)
+
+# ── PyMuPDF bold detection (enhancement locale, sans API) ────────────────────
+
+def _extract_pymupdf_bold_positions(pdf_path: str) -> list:
+    """
+    Utilise PyMuPDF UNIQUEMENT pour détecter les lignes en gras.
+    Le texte arabe restitué par PyMuPDF est ignoré (encodage cassé) —
+    seuls les flags de police et les coordonnées Y sont utilisés.
+
+    Returns:
+        [(relative_pos, char_count), ...] triés par position (0.0–1.0).
+        Liste vide si PyMuPDF non disponible ou erreur.
+    """
+    try:
+        import fitz
+    except ImportError:
+        logger.debug("[bold] PyMuPDF non installé — détection gras désactivée")
+        return []
+
+    try:
+        doc = fitz.open(pdf_path)
+    except Exception as e:
+        logger.debug(f"[bold] Ouverture PyMuPDF échouée : {e}")
+        return []
+
+    pages_data = []
+    total_height = 0.0
+
+    for page in doc:
+        h = page.rect.height
+        bold_lines = []
+        for block in page.get_text("dict")["blocks"]:
+            if block.get("type") != 0:
+                continue
+            for line in block["lines"]:
+                is_bold = any(
+                    (span.get("flags", 0) & 16) or "bold" in span.get("font", "").lower()
+                    for span in line["spans"]
+                )
+                if not is_bold:
+                    continue
+                y_center = (line["bbox"][1] + line["bbox"][3]) / 2
+                char_count = sum(len(span.get("text", "").strip()) for span in line["spans"])
+                if 3 <= char_count <= 120:
+                    bold_lines.append((y_center, char_count))
+        pages_data.append((total_height, bold_lines))
+        total_height += h
+
+    if not total_height:
+        return []
+
+    result = []
+    for page_top, bold_lines in pages_data:
+        for y, char_count in bold_lines:
+            rel_pos = (page_top + y) / total_height
+            result.append((rel_pos, char_count))
+
+    logger.debug(f"[bold] PyMuPDF : {len(result)} lignes en gras détectées")
+    return sorted(result, key=lambda x: x[0])
+
+
+def _find_bold_title_positions(
+    text: str,
+    bold_positions: list,
+    known_positions: set,
+) -> set:
+    """
+    Aligne les positions PyMuPDF (relative Y) avec les lignes pdftotext
+    (relative char offset) pour trouver les titres en gras non détectés
+    par les patterns regex.
+
+    Tolérance : ±2.5% de la longueur totale du document.
+    """
+    if not bold_positions:
+        return set()
+
+    total_chars = max(len(text), 1)
+    found = set()
+
+    # Pré-calcul : position de début de chaque ligne dans le texte
+    line_starts = []
+    pos = 0
+    for line in text.split('\n'):
+        line_starts.append((pos, line))
+        pos += len(line) + 1
+
+    for bold_rel, bold_char_count in bold_positions:
+        tol = 0.025
+        char_min = bold_char_count * 0.6
+        char_max = bold_char_count * 1.5
+
+        for line_start, line in line_starts:
+            stripped = line.strip()
+            if not stripped:
+                continue
+
+            rel_pos = line_start / total_chars
+            if not (bold_rel - tol <= rel_pos <= bold_rel + tol):
+                continue
+            if not re.match(r'^[\u0600-\u06FF]', stripped):
+                continue
+            if not (char_min <= len(stripped) <= char_max):
+                continue
+            if line_start in known_positions:
+                continue
+            # Exclure ce qui est déjà capturé par les patterns existants
+            if re.match(r'^-?\d', stripped):
+                continue
+            if PATTERN_ROMAN_AR.match(stripped):
+                continue
+            if PATTERN_NUM_AR.match(stripped):
+                continue
+            if PATTERN_DASH_TITLE_AR.match(stripped):
+                continue
+
+            found.add(line_start)
+            break
+
+    logger.debug(f"[bold] {len(found)} titre(s) en gras détecté(s) via PyMuPDF")
+    return found
+
+
 # ── Blocs références légales (traités comme sections) ─────────
 PATTERN_LEGAL_REFS = re.compile(
     r'(المراجع\s+(?:القانونية|التشريعية|الضريبية))',
@@ -390,10 +525,13 @@ def _normalize_rtl_markers(text: str) -> str:
     return text
 
 
-def detect_all_sections_ar(text: str) -> list:
+def detect_all_sections_ar(text: str, pdf_path: str | None = None) -> list:
     """
     Détecte tous les marqueurs hiérarchiques arabes triés par position.
     Retourne [(niveau, label, position), ...]
+
+    Si pdf_path est fourni, utilise PyMuPDF pour détecter les titres en gras
+    non capturés par les patterns regex (enhancement locale, sans API externe).
     """
     found = []
     seen = set()
@@ -409,7 +547,7 @@ def detect_all_sections_ar(text: str) -> list:
     for m in PATTERN_NUM_AR.finditer(text):
         add("num", m)
     for m in PATTERN_NUM_AR_NODASH.finditer(text):
-        add("num", m)   # Tesseract : tiret absent dans l'OCR
+        add("num", m)
     for m in PATTERN_PARA_AR.finditer(text):
         add("para", m)
     for m in PATTERN_LETTER_AR.finditer(text):
@@ -419,6 +557,24 @@ def detect_all_sections_ar(text: str) -> list:
     for m in PATTERN_ADMIN_REFS.finditer(text):
         add("refs", m)
 
+    for m in PATTERN_DASH_TITLE_AR.finditer(text):
+        pos = m.start()
+        if pos not in seen:
+            found.append(("title", m.group(1).strip(), pos))
+            seen.add(pos)
+
+    # ── Enhancement PyMuPDF : titres en gras sans marqueur regex ──────────────
+    if pdf_path:
+        bold_pos = _extract_pymupdf_bold_positions(pdf_path)
+        extra = _find_bold_title_positions(text, bold_pos, seen)
+        for char_pos in extra:
+            # Extraire le texte de la ligne à cette position
+            end = text.find('\n', char_pos)
+            line_text = text[char_pos: end if end != -1 else char_pos + 200].strip()
+            if line_text:
+                found.append(("title", line_text, char_pos))
+                seen.add(char_pos)
+
     return sorted(found, key=lambda x: x[2])
 
 
@@ -426,6 +582,7 @@ def chunk_fiche_ar(
     parsed_doc: ParsedDocument,
     doc_metadata: dict,
     min_chunk_length: int = 40,
+    pdf_path: str | None = None,
 ) -> list:
     """
     Découpe un document fiscal arabe en chunks hiérarchiques.
@@ -465,7 +622,7 @@ def chunk_fiche_ar(
         return []
 
     # 2. Détecter toutes les sections
-    sections = detect_all_sections_ar(text)
+    sections = detect_all_sections_ar(text, pdf_path=pdf_path)
 
     if not sections:
         logger.warning("Aucune section arabe détectée → fallback chunk unique")
@@ -475,16 +632,16 @@ def chunk_fiche_ar(
         return chunks
 
     # Log structuré
-    romans = [(l, lb) for l, lb, _ in sections if l == "roman"]
-    subs   = [(l, lb) for l, lb, _ in sections if l != "roman"]
-    logger.info(f"Sections : {len(romans)} romaines, {len(subs)} sous-sections")
+    romans = [(l, lb) for l, lb, _ in sections if l in ("roman", "title")]
+    subs   = [(l, lb) for l, lb, _ in sections if l not in ("roman", "title")]
+    logger.info(f"Sections : {len(romans)} chapitres (romains+titres), {len(subs)} sous-sections")
     for lv, lb, _ in sections:
         logger.debug(f"  [{lv:8s}] {lb[:60]}")
 
     # 3. Chunking — hiérarchie 3 niveaux :
     #    roman (chapitre) > num/para (section) > letter (sous-section)
     #    Si pas de roman dans le doc, num/para joue le rôle de chapitre.
-    has_roman     = any(lv == "roman" for lv, _, _ in sections)
+    has_roman     = any(lv in ("roman", "title") for lv, _, _ in sections)
     current_roman = None
     current_num   = None  # label du dernier num/para vu
 
@@ -493,11 +650,10 @@ def chunk_fiche_ar(
         content  = text[pos:next_pos]
         label    = _extend_label(label, content)
 
-        if level == "roman":
+        if level in ("roman", "title"):
             current_roman = label
             current_num   = None  # réinitialise la section courante sous ce chapitre
-            # Crée toujours un chunk pour le titre romain + son intro
-            c = make_chunk(label, label, "roman", content)
+            c = make_chunk(label, label, level, content)
             if c:
                 chunks.append(c)
 

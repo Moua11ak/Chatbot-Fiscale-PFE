@@ -148,6 +148,19 @@ def _run_pdftotext(filepath: str) -> str:
 
 # ── Parser principal ──────────────────────────────────────────────────────────
 
+def _strip_page_numbers(text: str) -> str:
+    """
+    Supprime les numéros de page isolés émis par pdftotext.
+    Ces lignes (ex : "2", " 3 ") apparaissent entre les pages et créent
+    de faux marqueurs de section qui coupent le texte inter-pages.
+    On cible les lignes contenant uniquement 1-3 chiffres (numéros de page
+    raisonnables), précédées/suivies de sauts de ligne.
+    """
+    # Ligne isolée = seulement des chiffres, entourée de \n
+    text = re.sub(r'\n[ \t]*\d{1,3}[ \t]*\n', '\n', text)
+    return text
+
+
 def parse_fiche_ar(filepath: str) -> ParsedDocument:
     """
     Parse un document fiscal arabe (PDF) via pdftotext (Poppler).
@@ -162,6 +175,7 @@ def parse_fiche_ar(filepath: str) -> ParsedDocument:
 
     raw_text = _normalize_ar_digits(raw_text)
     raw_text = _strip_bidi(raw_text)
+    raw_text = _strip_page_numbers(raw_text)
 
     metadata  = _extract_metadata_ar(raw_text)
     footnotes = _parse_footnote_text_ar(raw_text, page_num=0)

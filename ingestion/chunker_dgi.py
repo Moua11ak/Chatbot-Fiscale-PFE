@@ -42,8 +42,8 @@ PATTERN_LETTER = re.compile(
 # Références légales
 LEGAL_REF_IN_TEXT = re.compile(
     r"(?:"
-    r"(?:l['’])?[Aa]rticle\s+\d+[\w\s]*(?:du\s+C\.?D\.?E\.?T\.?|du\s+C\.?D\.?P\.?F\.?)?|"
-    r"[Aa]rt\.?\s*\d+[\s\w]*(?:LF|LFC|CDET|CDPF)?|"
+    r"(?:l[‘’])?[Aa]rticle\s+\d+[^\n,;()]{0,80}|"
+    r"[Aa]rt\.?\s*\d+[^\n,;()]{0,60}|"
     r"LF(?:C)?\s*\d{4}|"
     r"loi\s+(?:de\s+finances\s+)?(?:complémentaire\s+)?\d{4}|"
     r"NC\s+\d+/\d+|"
