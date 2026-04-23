@@ -3,8 +3,9 @@ Pipeline d'ingestion incrémental : parse → chunk → embed → pgvector
 Lance depuis la racine : python scripts/ingest.py
 
 Structure des dossiers :
-    data/raw/fr/   ← documents fiscaux français
-    data/raw/ar/   ← documents fiscaux arabes
+    data/raw/fr/     ← documents fiscaux français (Fiches DGI)
+    data/raw/ar/     ← documents fiscaux arabes (Fiches DGI)
+    data/raw/others/ ← autres documents (lois, décrets, arrêtés, circulaires…)
 
 Options :
     --force    réingère même les docs déjà présents
@@ -28,27 +29,33 @@ from tqdm.auto import tqdm
 
 from ingestion.parser_dgi import parse_fiche_dgi
 from ingestion.parser_ar import parse_fiche_ar
-from ingestion.chunker_dgi import chunk_fiche_dgi
-from ingestion.chunker_ar import chunk_fiche_ar
+from ingestion.chunker_docling import chunk_with_docling
 from ingestion.embedder import (
     init_db, embed_chunks, upsert_chunks,
     get_stats, test_connection
 )
-from config.settings import DATA_RAW_FR_DIR, DATA_RAW_AR_DIR, DATA_CHUNKS_DIR
+from config.settings import DATA_RAW_FR_DIR, DATA_RAW_AR_DIR, DATA_RAW_OTHERS_DIR, DATA_CHUNKS_DIR
 
 MANIFEST_PATH = Path(DATA_CHUNKS_DIR) / "processed_files.json"
 
 # Routing : langue → (parser, chunker, doc_type)
+# Docling est le chunker principal pour tous les types de documents.
+# Les parsers sont conservés pour l'extraction des métadonnées (thème, date).
 LANG_CONFIG = {
     "fr": {
         "parser":   parse_fiche_dgi,
-        "chunker":  chunk_fiche_dgi,
+        "chunker":  chunk_with_docling,
         "doc_type": "fiche_dgi",
     },
     "ar": {
         "parser":   parse_fiche_ar,
-        "chunker":  chunk_fiche_ar,
+        "chunker":  chunk_with_docling,
         "doc_type": "fiche_dgi_ar",
+    },
+    "others": {
+        "parser":   parse_fiche_dgi,
+        "chunker":  chunk_with_docling,
+        "doc_type": "document_autre",
     },
 }
 
@@ -74,7 +81,7 @@ def _collect_pdfs() -> list:
     """
     collected = []
 
-    for lang, raw_dir in [("fr", DATA_RAW_FR_DIR), ("ar", DATA_RAW_AR_DIR)]:
+    for lang, raw_dir in [("fr", DATA_RAW_FR_DIR), ("ar", DATA_RAW_AR_DIR), ("others", DATA_RAW_OTHERS_DIR)]:
         raw_dir = Path(raw_dir)
         if not raw_dir.exists():
             logger.warning(f"Dossier inexistant, ignoré : {raw_dir}")
@@ -146,8 +153,9 @@ def run(force: bool = False):
                 "doc_type":    config["doc_type"],
                 "title":       parsed.metadata.get("theme", pdf.stem),
                 "date_publication": parsed.metadata.get("date_maj"),
+                "langue":      lang,
             }
-            chunks = config["chunker"](parsed, doc_meta)
+            chunks = config["chunker"](parsed, doc_meta, pdf_path=str(pdf))
             logger.info(
                 f"   {len(chunks)} chunks | "
                 f"{len(parsed.footnotes)} footnotes | "
