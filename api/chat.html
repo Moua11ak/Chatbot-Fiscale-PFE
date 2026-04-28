@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="fr" dir="auto">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RAG Fiscal DGI</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #0f1117;
+    color: #e0e0e0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  header {
+    padding: 14px 24px;
+    background: #161b22;
+    border-bottom: 1px solid #30363d;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  header h1 { font-size: 1.1rem; font-weight: 600; color: #58a6ff; }
+  header .meta { font-size: 0.78rem; color: #8b949e; }
+
+  #status-dot {
+    display: inline-block; width: 8px; height: 8px;
+    border-radius: 50%; background: #3fb950;
+    margin-right: 6px; vertical-align: middle;
+  }
+  #status-dot.err { background: #f85149; }
+
+  /* ── Layout ── */
+  .layout {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* ── Chat area ── */
+  #chat-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  #messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .msg { display: flex; flex-direction: column; gap: 6px; max-width: 820px; }
+  .msg.user { align-self: flex-end; align-items: flex-end; }
+  .msg.bot  { align-self: flex-start; }
+
+  .bubble {
+    padding: 12px 16px;
+    border-radius: 12px;
+    line-height: 1.6;
+    font-size: 0.93rem;
+    white-space: pre-wrap;
+  }
+  .msg.user .bubble { background: #1f6feb; color: #fff; border-bottom-right-radius: 3px; }
+  .msg.bot  .bubble { background: #161b22; border: 1px solid #30363d; border-bottom-left-radius: 3px; }
+
+  .timing {
+    font-size: 0.72rem; color: #6e7681;
+    padding: 0 4px;
+  }
+
+  /* ── Sources panel ── */
+  .sources-toggle {
+    font-size: 0.78rem; color: #58a6ff;
+    cursor: pointer; padding: 2px 4px;
+    border: none; background: none;
+    text-align: left;
+  }
+  .sources-toggle:hover { text-decoration: underline; }
+
+  .sources-panel {
+    background: #0d1117;
+    border: 1px solid #21262d;
+    border-radius: 8px;
+    padding: 12px;
+    display: none;
+    margin-top: 4px;
+    max-width: 820px;
+  }
+  .sources-panel.open { display: block; }
+
+  .chunk {
+    padding: 8px 0;
+    border-bottom: 1px solid #21262d;
+    font-size: 0.8rem;
+  }
+  .chunk:last-child { border-bottom: none; }
+  .chunk-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+  .chunk-file { color: #58a6ff; font-weight: 600; }
+  .chunk-score { color: #3fb950; font-family: monospace; }
+  .chunk-abroge { color: #f85149; font-size: 0.75rem; font-weight: 600; }
+  .chunk-ctx { color: #8b949e; font-size: 0.75rem; margin-bottom: 4px; }
+  .chunk-text { color: #c9d1d9; line-height: 1.5; }
+
+  /* ── Input area ── */
+  #input-bar {
+    padding: 16px 24px;
+    background: #161b22;
+    border-top: 1px solid #30363d;
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    flex-shrink: 0;
+  }
+
+  #question {
+    flex: 1;
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: #e0e0e0;
+    font-size: 0.93rem;
+    resize: none;
+    min-height: 44px;
+    max-height: 140px;
+    outline: none;
+    font-family: inherit;
+  }
+  #question:focus { border-color: #58a6ff; }
+
+  #send-btn {
+    background: #1f6feb;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 20px;
+    cursor: pointer;
+    font-size: 0.93rem;
+    font-weight: 600;
+    white-space: nowrap;
+    height: 44px;
+  }
+  #send-btn:hover { background: #388bfd; }
+  #send-btn:disabled { background: #21262d; color: #484f58; cursor: not-allowed; }
+
+  /* ── Sidebar ── */
+  #sidebar {
+    width: 240px;
+    background: #161b22;
+    border-left: 1px solid #30363d;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+
+  .sb-label { font-size: 0.75rem; color: #8b949e; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+  select, input[type=range] {
+    width: 100%;
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    color: #e0e0e0;
+    padding: 6px 8px;
+    font-size: 0.85rem;
+  }
+
+  .range-row { display: flex; justify-content: space-between; font-size: 0.82rem; color: #8b949e; margin-top: 2px; }
+
+  .sb-btn {
+    width: 100%;
+    background: #21262d;
+    color: #e0e0e0;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 8px;
+    cursor: pointer;
+    font-size: 0.83rem;
+  }
+  .sb-btn:hover { background: #30363d; }
+  .sb-btn.export { background: #0d419d; border-color: #1f6feb; color: #cae8ff; }
+  .sb-btn.export:hover { background: #1158c7; }
+
+  #corpus-info { font-size: 0.78rem; color: #8b949e; line-height: 1.6; }
+
+  /* ── Thinking indicator ── */
+  .thinking .bubble::after {
+    content: ''; display: inline-block;
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #8b949e; margin-left: 6px;
+    animation: blink 1s infinite;
+    vertical-align: middle;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span id="status-dot"></span>RAG Fiscal DGI</h1>
+  <span class="meta" id="header-meta">Chargement...</span>
+</header>
+
+<div class="layout">
+
+  <!-- Chat -->
+  <div id="chat-col">
+    <div id="messages">
+      <div class="msg bot">
+        <div class="bubble">Bonjour. Je suis l'assistant fiscal DGI. Posez votre question sur la réglementation tunisienne (droits d'enregistrement, TVA, IRPP, IS...).</div>
+      </div>
+    </div>
+    <div id="input-bar">
+      <textarea id="question" placeholder="Posez votre question..." rows="1"></textarea>
+      <button id="send-btn" onclick="sendQuestion()">Envoyer</button>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div>
+      <div class="sb-label">Langue</div>
+      <select id="langue">
+        <option value="">Bilingue (fr + ar)</option>
+        <option value="fr">Français</option>
+        <option value="ar">Arabe</option>
+      </select>
+    </div>
+
+    <div>
+      <div class="sb-label">top_k — candidats par moteur</div>
+      <input type="range" id="top_k" min="5" max="20" value="10" oninput="document.getElementById('top_k_val').textContent=this.value" />
+      <div class="range-row"><span>5</span><span id="top_k_val">10</span><span>20</span></div>
+    </div>
+
+    <div>
+      <div class="sb-label">top_n — chunks au LLM</div>
+      <input type="range" id="top_n" min="2" max="8" value="4" oninput="document.getElementById('top_n_val').textContent=this.value" />
+      <div class="range-row"><span>2</span><span id="top_n_val">4</span><span>8</span></div>
+    </div>
+
+    <button class="sb-btn" onclick="clearChat()">Nouvelle session</button>
+    <button class="sb-btn export" onclick="exportRAGAS()">Exporter pour RAGAS</button>
+
+    <div id="corpus-info">—</div>
+  </div>
+
+</div>
+
+<script>
+const history = [];  // { question, answer, chunks, latency_retrieval_ms, latency_generation_ms }
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+
+async function init() {
+  try {
+    const r = await fetch('/api/health');
+    const h = await r.json();
+    const dot = document.getElementById('status-dot');
+    const meta = document.getElementById('header-meta');
+    if (h.status === 'ok') {
+      dot.classList.remove('err');
+      meta.textContent = `${h.corpus_size} chunks | reranker: ${h.reranker}`;
+    } else {
+      dot.classList.add('err');
+      meta.textContent = 'DB déconnectée';
+    }
+  } catch(e) {
+    document.getElementById('status-dot').classList.add('err');
+    document.getElementById('header-meta').textContent = 'API inaccessible';
+  }
+
+  try {
+    const r = await fetch('/api/stats');
+    const s = await r.json();
+    const lines = [`Total : ${s.total_chunks} chunks`, ''];
+    for (const [t, n] of Object.entries(s.by_doc_type)) {
+      lines.push(`${t} : ${n}`);
+    }
+    document.getElementById('corpus-info').textContent = lines.join('\n');
+  } catch(e) {}
+}
+
+init();
+
+// ── Send ──────────────────────────────────────────────────────────────────────
+
+async function sendQuestion() {
+  const qEl  = document.getElementById('question');
+  const question = qEl.value.trim();
+  if (!question) return;
+
+  const langue = document.getElementById('langue').value || null;
+  const top_k  = parseInt(document.getElementById('top_k').value);
+  const top_n  = parseInt(document.getElementById('top_n').value);
+
+  qEl.value = '';
+  qEl.style.height = 'auto';
+
+  const btn = document.getElementById('send-btn');
+  btn.disabled = true;
+
+  // User bubble
+  appendMsg('user', question);
+
+  // Thinking bubble
+  const thinkingId = 'thinking-' + Date.now();
+  appendMsg('bot', '...', null, thinkingId, true);
+
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question, langue, top_k, top_n }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || res.statusText);
+    }
+
+    const data = await res.json();
+
+    // Remove thinking bubble
+    document.getElementById(thinkingId)?.remove();
+
+    // Answer
+    appendMsg('bot', data.answer, data, null, false);
+
+    // Save to history
+    history.push({
+      question,
+      answer: data.answer,
+      chunks: data.chunks,
+      latency_retrieval_ms: data.latency_retrieval_ms,
+      latency_generation_ms: data.latency_generation_ms,
+    });
+
+  } catch(e) {
+    document.getElementById(thinkingId)?.remove();
+    appendMsg('bot', `Erreur : ${e.message}`);
+  }
+
+  btn.disabled = false;
+  qEl.focus();
+}
+
+// ── DOM helpers ───────────────────────────────────────────────────────────────
+
+function appendMsg(role, text, data=null, id=null, thinking=false) {
+  const messages = document.getElementById('messages');
+
+  const wrap = document.createElement('div');
+  wrap.className = `msg ${role}${thinking ? ' thinking' : ''}`;
+  if (id) wrap.id = id;
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = text;
+  wrap.appendChild(bubble);
+
+  if (data && role === 'bot') {
+    // Timing
+    const timing = document.createElement('div');
+    timing.className = 'timing';
+    timing.textContent = `retrieval ${data.latency_retrieval_ms}ms  |  génération ${data.latency_generation_ms}ms  |  ${data.provider}/${data.model}`;
+    wrap.appendChild(timing);
+
+    // Sources toggle
+    if (data.chunks && data.chunks.length > 0) {
+      const panelId = 'src-' + Date.now();
+      const toggle = document.createElement('button');
+      toggle.className = 'sources-toggle';
+      toggle.textContent = `▶ Sources (${data.chunks.length} chunks)`;
+      toggle.onclick = () => {
+        const p = document.getElementById(panelId);
+        p.classList.toggle('open');
+        toggle.textContent = p.classList.contains('open')
+          ? `▼ Sources (${data.chunks.length} chunks)`
+          : `▶ Sources (${data.chunks.length} chunks)`;
+      };
+      wrap.appendChild(toggle);
+
+      // Sources panel
+      const panel = document.createElement('div');
+      panel.className = 'sources-panel';
+      panel.id = panelId;
+
+      data.chunks.forEach((c, i) => {
+        const score = c.rerank_score != null
+          ? `rerank=${c.rerank_score.toFixed(4)}`
+          : c.rrf_score != null
+          ? `rrf=${c.rrf_score.toFixed(4)}`
+          : `score=${(c.score||0).toFixed(4)}`;
+
+        const chunk = document.createElement('div');
+        chunk.className = 'chunk';
+        chunk.innerHTML = `
+          <div class="chunk-header">
+            <span class="chunk-file">${escHtml(c.source_file)}</span>
+            <span class="chunk-score">${score}</span>
+            ${c.est_abroge ? '<span class="chunk-abroge">ABROGÉ</span>' : ''}
+          </div>
+          <div class="chunk-ctx">${escHtml(c.context)}</div>
+          <div class="chunk-text">${escHtml(c.excerpt)}${c.excerpt.length >= 200 ? '…' : ''}</div>
+        `;
+        panel.appendChild(chunk);
+      });
+
+      wrap.appendChild(panel);
+    }
+  }
+
+  messages.appendChild(wrap);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function escHtml(str) {
+  return (str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Actions ───────────────────────────────────────────────────────────────────
+
+function clearChat() {
+  history.length = 0;
+  const m = document.getElementById('messages');
+  m.innerHTML = '';
+  appendMsg('bot', 'Session réinitialisée. Posez votre prochaine question.');
+}
+
+function exportRAGAS() {
+  if (!history.length) { alert('Aucune conversation à exporter.'); return; }
+  const data = history.map(h => ({
+    question: h.question,
+    answer: h.answer,
+    contexts: h.chunks.map(c => c.excerpt),
+    ground_truth: '',
+  }));
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `ragas_eval_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+
+// ── Textarea auto-resize + Enter to send ─────────────────────────────────────
+
+const qEl = document.getElementById('question');
+qEl.addEventListener('input', () => {
+  qEl.style.height = 'auto';
+  qEl.style.height = Math.min(qEl.scrollHeight, 140) + 'px';
+});
+qEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendQuestion(); }
+});
+</script>
+</body>
+</html>

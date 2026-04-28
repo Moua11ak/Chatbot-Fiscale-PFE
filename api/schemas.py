@@ -1,0 +1,63 @@
+from pydantic import BaseModel
+from typing import List, Optional, Dict
+from datetime import datetime
+
+
+class ChatRequest(BaseModel):
+    question: str
+    langue: Optional[str] = None   # 'fr' | 'ar' | None (bilingue)
+    top_k: int = 10
+    top_n: int = 4
+
+
+class ChunkInfo(BaseModel):
+    source_file: str
+    context: str                       # chaine hierarchique doc_type > title > ...
+    excerpt: str                       # premiers 200 caracteres du texte
+    rerank_score: Optional[float] = None
+    rrf_score: Optional[float] = None
+    score: Optional[float] = None
+    est_abroge: bool = False
+
+
+class ChatResponse(BaseModel):
+    log_id: int                        # id dans qa_logs — utilisé pour l'annotation
+    answer: str
+    chunks: List[ChunkInfo]
+    n_chunks: int
+    latency_retrieval_ms: float
+    latency_generation_ms: float
+    provider: str
+    model: str
+
+
+class AnnotateRequest(BaseModel):
+    ground_truth: str
+    is_golden: bool = True
+
+
+class LogEntry(BaseModel):
+    id: int
+    question: str
+    answer: str
+    langue: Optional[str]
+    provider: Optional[str]
+    model: Optional[str]
+    latency_retrieval_ms: Optional[float]
+    latency_generation_ms: Optional[float]
+    ground_truth: Optional[str]
+    is_golden: bool
+    created_at: datetime
+
+
+class HealthResponse(BaseModel):
+    status: str                        # 'ok' | 'degraded'
+    db_connected: bool
+    corpus_size: int
+    reranker: str                      # nom du modele ou 'off'
+
+
+class StatsResponse(BaseModel):
+    total_chunks: int
+    by_doc_type: Dict[str, int]
+    by_source_file: Dict[str, int]
