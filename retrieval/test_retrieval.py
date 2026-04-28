@@ -1,5 +1,5 @@
 """
-Script de test du pipeline de retrieval (vector, BM25, hybride).
+Script de test du pipeline de retrieval (vector, BM25, hybride, reranker).
 Lance depuis la racine du projet :
 
     python retrieval/test_retrieval.py                       # requêtes prédéfinies, mode hybride
@@ -7,7 +7,8 @@ Lance depuis la racine du projet :
     python retrieval/test_retrieval.py "ta requête" --vector # dense uniquement
     python retrieval/test_retrieval.py "ta requête" --bm25   # BM25 uniquement
     python retrieval/test_retrieval.py "ta requête" --hybrid # hybride (défaut)
-    python retrieval/test_retrieval.py "ta requête" --all    # compare les 3 moteurs
+    python retrieval/test_retrieval.py "ta requête" --all    # compare les 3 moteurs + reranker
+    python retrieval/test_retrieval.py "ta requête" --no-rerank  # hybride sans reranker BGE
     python retrieval/test_retrieval.py --lang fr             # corpus français uniquement
     python retrieval/test_retrieval.py --lang ar             # corpus arabe uniquement
     python retrieval/test_retrieval.py --top-k 5             # nombre de candidats par moteur
@@ -26,7 +27,8 @@ from ingestion.embedder import test_connection, get_stats
 from retrieval.vector_search import vector_search
 from retrieval.bm25_search import BM25Search
 from retrieval.hybrid_retriever import HybridRetriever
-from config.settings import TOP_K_RETRIEVAL, TOP_N_RERANK
+from retrieval.reranker import BGEReranker
+from config.settings import TOP_K_RETRIEVAL, TOP_N_RERANK, USE_RERANKER
 
 # ── Requêtes prédéfinies ──────────────────────────────────────────────────────
 
@@ -46,19 +48,31 @@ SEP2 = "=" * 68
 # ── Formatage ─────────────────────────────────────────────────────────────────
 
 def _fmt_chunk(rank: int, chunk: Dict) -> str:
-    score = chunk.get("rrf_score") or chunk.get("score") or 0.0
+    rrf_score    = chunk.get("rrf_score")
+    rerank_score = chunk.get("rerank_score")
+    base_score   = chunk.get("score") or 0.0
     source   = chunk.get("source_file", "?")
     langue   = chunk.get("langue", "?")
     titre    = (chunk.get("title") or "")[:50]
     chapitre = (chunk.get("chapitre") or "")[:45]
     section  = (chunk.get("section") or "")[:45]
-    abroge   = "  ⚠️  ABROGÉ" if chunk.get("est_abroge") else ""
+    abroge   = "  ABROGE" if chunk.get("est_abroge") else ""
     text     = (chunk.get("text") or "").strip().replace("\n", " ")
-    excerpt  = text[:120] + ("…" if len(text) > 120 else "")
+    excerpt  = text[:120] + ("..." if len(text) > 120 else "")
     refs     = chunk.get("references") or []
 
+    # Score line: show rerank > rrf > base depending on what's available
+    if rerank_score is not None and rrf_score is not None:
+        score_str = f"rerank={rerank_score:.4f}  rrf={rrf_score:.4f}"
+    elif rerank_score is not None:
+        score_str = f"rerank={rerank_score:.4f}"
+    elif rrf_score is not None:
+        score_str = f"rrf={rrf_score:.4f}"
+    else:
+        score_str = f"score={base_score:.4f}"
+
     lines = [
-        f"  [{rank:02d}] {source}  [{langue}]  score={score:.4f}{abroge}",
+        f"  [{rank:02d}] {source}  [{langue}]  {score_str}{abroge}",
         f"       Titre    : {titre}",
     ]
     if chapitre:
@@ -129,6 +143,12 @@ def main():
             mode = value
             args.remove(flag)
 
+    # -- Reranker --------------------------------------------------------------
+    use_reranker = USE_RERANKER
+    if "--no-rerank" in args:
+        use_reranker = False
+        args.remove("--no-rerank")
+
     # -- Langue ----------------------------------------------------------------
     langue: Optional[str] = None
     if "--lang" in args:
@@ -177,16 +197,19 @@ def main():
 
     if mode in ("hybrid",):
         t0 = time.perf_counter()
-        retriever = HybridRetriever(langue=langue)
-        print(f"  ✅ HybridRetriever prêt ({(time.perf_counter()-t0)*1000:.0f} ms)")
+        retriever = HybridRetriever(langue=langue, use_reranker=use_reranker)
+        reranker_tag = "reranker=on" if retriever.reranker else "reranker=off"
+        print(f"  ✅ HybridRetriever prêt ({reranker_tag}, {(time.perf_counter()-t0)*1000:.0f} ms)")
 
     if mode == "all":
-        # HybridRetriever réutilise le BM25 déjà construit
+        # HybridRetriever réutilise le BM25 déjà construit pour éviter un double chargement
         t0 = time.perf_counter()
         retriever = HybridRetriever.__new__(HybridRetriever)
         retriever.langue = langue
         retriever.bm25 = bm25
-        print(f"  ✅ HybridRetriever prêt (réutilise BM25, {(time.perf_counter()-t0)*1000:.0f} ms)")
+        retriever.reranker = BGEReranker() if use_reranker else None
+        reranker_tag = "reranker=on" if retriever.reranker else "reranker=off"
+        print(f"  ✅ HybridRetriever prêt (réutilise BM25, {reranker_tag}, {(time.perf_counter()-t0)*1000:.0f} ms)")
 
     # 4. Requêtes
     print(f"\n[4/4] Lancement des requêtes...")
@@ -229,8 +252,12 @@ def main():
         if mode in ("hybrid", "all") and retriever is not None:
             t0 = time.perf_counter()
             h_res = retriever.retrieve(q_text, top_k=top_k, top_n=top_n)
-            _print_results(h_res, "HYBRID RETRIEVER (Dense + BM25 + RRF)",
-                           (time.perf_counter() - t0) * 1000)
+            hybrid_label = (
+                "HYBRID RETRIEVER (Dense + BM25 + RRF + Reranker BGE)"
+                if retriever.reranker else
+                "HYBRID RETRIEVER (Dense + BM25 + RRF)"
+            )
+            _print_results(h_res, hybrid_label, (time.perf_counter() - t0) * 1000)
 
         # Chevauchement (mode --all uniquement)
         if mode == "all" and v_res and b_res and h_res:
@@ -243,6 +270,7 @@ def main():
     print(f"  Requêtes testées : {len(queries)}")
     print(f"  Mode             : {mode.upper()}")
     print(f"  top_k / top_n    : {top_k} / {top_n}")
+    print(f"  Reranker         : {'on (' + (retriever.reranker.model_name if retriever and retriever.reranker else '') + ')' if use_reranker else 'off (--no-rerank)'}")
     if langue:
         print(f"  Langue filtrée   : {langue}")
     if bm25:
