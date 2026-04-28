@@ -59,3 +59,9 @@ OPENROUTER_CHUNK_MODEL = os.getenv("OPENROUTER_CHUNK_MODEL", "meta-llama/llama-3
 # ── Retrieval ─────────────────────────────────────────────────────────────
 TOP_K_RETRIEVAL = int(os.getenv("TOP_K_RETRIEVAL", "10"))
 TOP_N_RERANK    = int(os.getenv("TOP_N_RERANK", "4"))
+
+# ── Reranker ───────────────────────────────────────────────────────────────
+# BAAI/bge-reranker-v2-m3 : multilingue (fr + ar), ~560M params
+# Desactiver avec USE_RERANKER=false si ressources limitees
+RERANKER_MODEL = os.getenv("RERANKER_MODEL", "BAAI/bge-reranker-v2-m3")
+USE_RERANKER   = os.getenv("USE_RERANKER", "true").lower() == "true"
