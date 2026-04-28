@@ -1,11 +1,10 @@
 """
 Moteur de conversation — gère le contexte multi-tours et orchestre le pipeline RAG complet.
 """
-from typing import List, Optional
+from typing import List, Dict
 from loguru import logger
 from generation.llm_client import get_llm_response
-from generation.prompt_builder import build_rag_prompt, SYSTEM_PROMPT
-from ingestion.metadata import ChunkMetadata
+from generation.prompt_builder import build_rag_prompt, chunk_context_string, SYSTEM_PROMPT
 
 
 class ChatEngine:
@@ -25,7 +24,7 @@ class ChatEngine:
 
         # 1. Récupération des chunks pertinents
         if self.retriever:
-            chunks = self.retriever.retrieve(question)
+            chunks: List[Dict] = self.retriever.retrieve(question)
         else:
             chunks = []
             logger.warning("Aucun retriever configuré — réponse sans contexte documentaire")
@@ -40,12 +39,12 @@ class ChatEngine:
         self.conversation_history.append({"role": "user", "content": question})
         self.conversation_history.append({"role": "assistant", "content": response})
 
-        # 5. Extraire les sources utilisées
+        # 5. Extraire les sources utilisées (chunks sont des dicts)
         sources = [
             {
-                "source": c.get_context_string(),
-                "article": c.article_num,
-                "est_abroge": c.est_abroge,
+                "source": chunk_context_string(c),
+                "article": c.get("article_num"),
+                "est_abroge": c.get("est_abroge", False),
             }
             for c in chunks
         ]
