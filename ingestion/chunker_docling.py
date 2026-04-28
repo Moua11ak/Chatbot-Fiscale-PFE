@@ -19,6 +19,7 @@ Prérequis :
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from loguru import logger
 
@@ -112,14 +113,17 @@ def chunk_with_docling(
         logger.error(f"[Docling] Erreur conversion : {e}")
         return []
 
-    # ── Parcours des items structurés ──────────────────────────────────────
+    # ── Export markdown + parsing hiérarchique ────────────────────────────
+    # Le markdown Docling encode la hiérarchie en # / ## / ### — plus fiable
+    # que le level tracking manuel via iterate_items() qui se décale sur les
+    # longs documents.  Les tables apparaissent déjà au bon format markdown.
     doc_id    = make_doc_id(doc_metadata["source_file"])
     doc_title = doc_metadata.get("title", parsed_doc.metadata.get("theme", "وثيقة ضريبية"))
     langue    = doc_metadata.get("langue", "ar")
 
-    current_header    = None   # titre de la section courante
-    current_chapitre  = None   # chapitre parent (heading level 1)
-    current_level     = 0
+    current_header   = None
+    current_chapitre = None
+    current_level    = 0
     current_parts: list[str] = []
     counter = [0]
     raw_chunks: list[ChunkMetadata] = []
@@ -149,67 +153,62 @@ def chunk_with_docling(
             langue=langue,
         ))
 
-    for item, _ in doc.iterate_items():
-        label = str(item.label).lower() if hasattr(item, "label") else ""
+    HEADER_RE = re.compile(r'^(#{1,6})\s+(.+)')
+    md    = doc.export_to_markdown()
+    lines = md.split("\n")
 
-        # Tables traitées en priorité — TableItem.text est toujours vide
-        # dans Docling, donc il faut appeler export_to_markdown() directement
-        if label == "table":
-            try:
-                table_md = item.export_to_markdown()
-            except Exception:
-                table_md = ""
-            if not table_md:
-                # Fallback : itérer les cellules manuellement
-                try:
-                    rows = []
-                    for row in item.data.grid:
-                        cells = [c.text.strip() for c in row if c.text and c.text.strip()]
-                        if cells:
-                            rows.append(" | ".join(cells))
-                    table_md = "\n".join(rows)
-                except Exception:
-                    table_md = ""
-            if table_md.strip():
-                logger.debug(f"[Docling] Table extraite ({len(table_md)} chars)")
-                current_parts.append(f"[TABLEAU]\n{table_md.strip()}\n[/TABLEAU]")
-            continue
+    i = 0
+    while i < len(lines):
+        line = lines[i]
 
-        text  = (item.text or "").strip() if hasattr(item, "text") else ""
-        if not text:
-            continue
-
-        if label == "section_header":
-            # Sauvegarder la section précédente
+        # ── En-tête de section ──────────────────────────────────────────
+        m = HEADER_RE.match(line)
+        if m:
             flush(current_header, current_chapitre)
             current_parts = []
-
-            # Déterminer le niveau hiérarchique
-            level = getattr(item, "level", 2) or 2
-            if level <= 1:
-                # Niveau chapitre (titre principal)
+            level = len(m.group(1))
+            text  = m.group(2).strip()
+            if level == 1:
                 current_chapitre = text
                 current_header   = text
                 current_level    = 1
             else:
-                # Niveau section — hérite du chapitre courant
                 if current_level <= 1:
-                    current_chapitre = current_header  # dernier niveau 1 devient chapitre
+                    current_chapitre = current_header
                 current_header = text
                 current_level  = level
+            i += 1
+            continue
 
-        elif label in ("text", "list_item"):
-            current_parts.append(text)
+        # ── Tableau markdown (lignes commençant par |) ──────────────────
+        if line.strip().startswith("|"):
+            table_lines = []
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                table_lines.append(lines[i])
+                i += 1
+            table_text = "\n".join(table_lines).strip()
+            if table_text:
+                logger.debug(f"[Docling] Table extraite ({len(table_text)} chars)")
+                current_parts.append(f"[TABLEAU]\n{table_text}\n[/TABLEAU]")
+            continue
 
-        # NB: le bloc table est traité AVANT le filtre "if not text" ci-dessus
-        # car TableItem.text est toujours vide dans Docling
+        # ── Paragraphe : accumuler les lignes consécutives non vides ────
+        stripped = line.strip()
+        if stripped:
+            para_lines = [stripped]
+            i += 1
+            while i < len(lines):
+                nxt = lines[i]
+                if not nxt.strip():
+                    break
+                if HEADER_RE.match(nxt) or nxt.strip().startswith("|"):
+                    break
+                para_lines.append(nxt.strip())
+                i += 1
+            current_parts.append("\n".join(para_lines))
+            continue
 
-        elif label == "footnote":
-            # Inclure les notes de bas de page — contiennent souvent des
-            # exceptions légales, taux, ou conditions importantes dans les
-            # documents DGI (ex : "30 د/صفحة/نسخة بالنسبة إلى عقد الإيجار")
-            if text:
-                current_parts.append(f"[NOTE: {text}]")
+        i += 1
 
     # Dernier segment
     flush(current_header, current_chapitre)
