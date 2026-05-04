@@ -9,11 +9,15 @@ Lancement :
     uvicorn api.main:app --reload --host 0.0.0.0 --port 8000
 """
 import sys
+import re
 import time
+from datetime import datetime
 from pathlib import Path
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from typing import List
+
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from loguru import logger
@@ -22,9 +26,12 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from retrieval.hybrid_retriever import HybridRetriever
 from generation.prompt_builder import build_rag_prompt, chunk_context_string, SYSTEM_PROMPT
-from generation.llm_client import get_llm_response
-from ingestion.embedder import test_connection, get_stats
-from config.settings import LLM_PROVIDER, LLM_MODEL
+from generation.llm_client import get_llm_response, reformulate_query
+from ingestion.embedder import test_connection, get_stats, embed_chunks, upsert_chunks
+from config.settings import (
+    LLM_PROVIDER, LLM_MODEL,
+    DATA_RAW_FR_DIR, DATA_RAW_AR_DIR, DATA_RAW_OTHERS_DIR,
+)
 
 from api.schemas import (
     ChatRequest, ChatResponse, ChunkInfo,
@@ -77,6 +84,39 @@ def index():
     return HTMLResponse(content=html.read_text(encoding="utf-8"))
 
 
+# ── Small-talk guard ──────────────────────────────────────────────────────────
+
+_SMALL_TALK_RE = re.compile(
+    r"^\s*("
+    r"bonjour|bonsoir|salut|hello|hi+|hey|coucou|bonne\s+journ[eé]e|bonne\s+soir[eé]e|"
+    r"au\s+revoir|merci+|thank\s+you|thanks|bravo|super|ok|okay|d'accord|"
+    r"comment\s+(allez|vas|va)\s*[-–]?\s*vous|[cç]a\s+va[\s?!]*|"
+    r"vous\s+[êe]tes\s+(qui|quoi)|qui\s+[êe]tes[\s-]vous|c'est\s+quoi\s+[çc]a|"
+    r"سلام|مرحبا|أهلا|شكرا|وداعا|كيف\s+حالك|صباح\s+الخير|مساء\s+الخير|شكراً"
+    r")\s*[!?.,؟]*\s*$",
+    re.IGNORECASE,
+)
+
+_SMALL_TALK_FR = (
+    "Bonjour ! Je suis l'assistant fiscal de la DGI, spécialisé dans "
+    "les questions de droit fiscal et d'enregistrement tunisien. "
+    "Posez-moi votre question fiscale et je vous répondrai."
+)
+_SMALL_TALK_AR = (
+    "مرحباً! أنا المساعد الضريبي للإدارة العامة للضرائب، متخصص في "
+    "أسئلة القانون الجبائي والتسجيل التونسي. "
+    "يمكنك طرح سؤالك الجبائي وسأجيبك عليه."
+)
+
+
+def _small_talk_response(question: str) -> str | None:
+    """Returns a canned reply if the question is pure small talk, else None."""
+    if not _SMALL_TALK_RE.match(question):
+        return None
+    is_arabic = any("؀" <= c <= "ۿ" for c in question)
+    return _SMALL_TALK_AR if is_arabic else _SMALL_TALK_FR
+
+
 # ── API Endpoints ─────────────────────────────────────────────────────────────
 
 @app.post("/api/chat", response_model=ChatResponse)
@@ -84,16 +124,39 @@ def chat(request: ChatRequest):
     if _retriever is None:
         raise HTTPException(status_code=503, detail="Retriever non initialise")
 
+    # Short-circuit small talk — no retrieval, no LLM call
+    small_talk = _small_talk_response(request.question)
+    if small_talk:
+        return ChatResponse(
+            log_id=-1,
+            answer=small_talk,
+            chunks=[],
+            n_chunks=0,
+            latency_retrieval_ms=0,
+            latency_generation_ms=0,
+            provider="static",
+            model="static",
+        )
+
+    history = [{"role": m.role, "content": m.content} for m in request.history]
+
+    # Reformulate follow-up queries so retrieval gets useful keywords
+    retrieval_query = request.question
+    if history:
+        retrieval_query = reformulate_query(request.question, history)
+        if retrieval_query != request.question:
+            logger.debug(f"Query reformulée : '{retrieval_query}'")
+
     t0 = time.perf_counter()
     chunks = _retriever.retrieve(
-        query=request.question,
+        query=retrieval_query,
         top_k=request.top_k,
         top_n=request.top_n,
     )
     latency_retrieval = (time.perf_counter() - t0) * 1000
 
     t1 = time.perf_counter()
-    prompt = build_rag_prompt(request.question, chunks, [])
+    prompt = build_rag_prompt(request.question, chunks, history)
     answer = get_llm_response(prompt, system_prompt=SYSTEM_PROMPT)
     latency_generation = (time.perf_counter() - t1) * 1000
 
@@ -170,7 +233,6 @@ def stats():
 @app.get("/api/logs", response_model=List[LogEntry])
 def logs(limit: int = 100, golden: bool = False):
     """Retourne les derniers logs Q/R (tous ou uniquement les dorés)."""
-    from typing import List as _List
     try:
         return get_logs(limit=limit, only_golden=golden)
     except Exception as e:
@@ -185,6 +247,83 @@ def annotate_log(log_id: int, body: AnnotateRequest):
         return {"ok": True, "log_id": log_id, "is_golden": body.is_golden}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+_RAW_DIRS = {
+    "fr":     Path(DATA_RAW_FR_DIR),
+    "ar":     Path(DATA_RAW_AR_DIR),
+    "others": Path(DATA_RAW_OTHERS_DIR),
+}
+
+
+def _ingest_single(pdf_path: Path, lang: str) -> int:
+    """Parse → chunk → embed → upsert a single PDF, then update the manifest."""
+    from ingestion.parser_dgi import parse_fiche_dgi
+    from ingestion.parser_ar import parse_fiche_ar
+    from ingestion.chunker_docling import chunk_with_docling
+    from ingestion.ingest_fiche import LANG_CONFIG, load_manifest, save_manifest
+
+    config = LANG_CONFIG[lang]
+    parsed = config["parser"](str(pdf_path))
+
+    doc_meta = {
+        "source_file":      pdf_path.name,
+        "doc_type":         config["doc_type"],
+        "title":            parsed.metadata.get("theme", pdf_path.stem),
+        "date_publication": parsed.metadata.get("date_maj"),
+        "langue":           lang,
+    }
+    chunks = config["chunker"](parsed, doc_meta, pdf_path=str(pdf_path))
+
+    if not chunks:
+        return 0
+
+    embeddings = embed_chunks(chunks, batch_size=32)
+    upsert_chunks(chunks, embeddings)
+
+    manifest = load_manifest()
+    manifest[f"{lang}/{pdf_path.name}"] = {
+        "processed_at": datetime.now().isoformat(timespec="seconds"),
+        "langue":       lang,
+        "n_chunks":     len(chunks),
+        "theme":        parsed.metadata.get("theme", ""),
+    }
+    save_manifest(manifest)
+
+    return len(chunks)
+
+
+def _ingest_bg(dest: Path, lang: str):
+    """Background task: full ingest pipeline, errors are logged but never bubble up."""
+    try:
+        n = _ingest_single(dest, lang)
+        logger.success(f"[bg] Ingestion terminée : {dest.name} → {n} chunks")
+    except Exception as e:
+        logger.error(f"[bg] Ingestion échouée pour {dest.name} : {e}")
+
+
+@app.post("/api/ingest")
+async def ingest(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+    langue: str = Form("fr"),
+):
+    if not (file.filename or "").lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Seuls les fichiers PDF sont acceptés")
+
+    if langue not in _RAW_DIRS:
+        raise HTTPException(status_code=400, detail="langue doit être 'fr', 'ar' ou 'others'")
+
+    raw_dir = _RAW_DIRS[langue]
+    raw_dir.mkdir(parents=True, exist_ok=True)
+
+    dest = raw_dir / file.filename
+    dest.write_bytes(await file.read())
+
+    background_tasks.add_task(_ingest_bg, dest, langue)
+    logger.info(f"Ingestion planifiée en arrière-plan : {file.filename} [{langue}]")
+
+    return {"filename": file.filename, "langue": langue, "status": "processing"}
 
 
 @app.get("/api/export/ragas")

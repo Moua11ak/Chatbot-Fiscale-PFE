@@ -3,11 +3,17 @@ from typing import List, Optional, Dict
 from datetime import datetime
 
 
+class HistoryMessage(BaseModel):
+    role: str     # "user" | "assistant"
+    content: str
+
+
 class ChatRequest(BaseModel):
     question: str
     langue: Optional[str] = None   # 'fr' | 'ar' | None (bilingue)
     top_k: int = 10
     top_n: int = 4
+    history: List[HistoryMessage] = []
 
 
 class ChunkInfo(BaseModel):
