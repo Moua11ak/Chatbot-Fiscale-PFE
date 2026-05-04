@@ -1,0 +1,59 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Tajawal:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body { height: 100%; }
+
+  body {
+    font-family: 'Inter', 'Tajawal', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background: #F4F6FA;
+    color: #1A2744;
+  }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #C5CEDF; border-radius: 99px; }
+}
+
+/* Arabic font when dir=rtl */
+[dir="rtl"], [lang="ar"] { font-family: 'Tajawal', 'Inter', sans-serif; }
+
+/* Prose answer styles */
+.prose-answer p            { margin-bottom: 0.85rem; line-height: 1.8; color: #2C3E60; }
+.prose-answer p:last-child  { margin-bottom: 0; }
+.prose-answer ul            { list-style: none; padding-left: 0; margin-bottom: 0.85rem; }
+.prose-answer ul li         { padding-left: 1.2rem; position: relative; margin-bottom: 0.35rem; color: #374151; line-height: 1.7; }
+.prose-answer ul li::before { content: "›"; position: absolute; left: 0; color: #1A66CC; font-weight: 700; }
+.prose-answer ol            { list-style: decimal; padding-left: 1.4rem; margin-bottom: 0.85rem; }
+.prose-answer ol li         { margin-bottom: 0.35rem; color: #374151; line-height: 1.7; }
+.prose-answer strong        { font-weight: 600; color: #1A3B6E; }
+.prose-answer code          { background: #EEF2F9; color: #1A4899; padding: 0.15rem 0.4rem; border-radius: 4px; font-size: 0.82em; }
+.prose-answer blockquote    { border-left: 3px solid #1A66CC; padding-left: 1rem; color: #5A6E8C; margin: 0.75rem 0; font-style: italic; background: #F0F5FF; border-radius: 0 6px 6px 0; padding: 0.6rem 1rem; }
+.prose-answer h3            { font-weight: 700; color: #1A3B6E; margin-bottom: 0.4rem; font-size: 0.95rem; border-bottom: 1px solid #E2EAF6; padding-bottom: 0.3rem; }
+
+/* Jibaya-style button */
+.btn-jibaya {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #1A66CC;
+  color: white;
+  font-weight: 600;
+  font-size: 0.875rem;
+  padding: 0.6rem 1.25rem;
+  border-radius: 4px;
+  transition: background 0.15s, transform 0.1s;
+  border: none;
+  cursor: pointer;
+}
+.btn-jibaya:hover { background: #1554AB; }
+.btn-jibaya:active { transform: scale(0.98); }
+
+/* Smooth fade in */
+main { animation: fadeUp 0.2s ease; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
