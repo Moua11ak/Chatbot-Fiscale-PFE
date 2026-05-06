@@ -60,7 +60,7 @@ export default function ChatPage() {
         .slice(-6)
         .map((m) => ({ role: m.role, content: m.content }));
 
-      const data = await postChat({ question: q, langue: null, top_k: 10, top_n: 4, history });
+      const data = await postChat({ question: q, langue: null, top_k: 20, top_n: 5, history });
       setMessages((p) => p.map((m) => m.id === tid ? { ...m, content: data.answer, data } : m));
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Erreur inconnue";

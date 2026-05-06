@@ -12,7 +12,7 @@ class ChatRequest(BaseModel):
     question: str
     langue: Optional[str] = None   # 'fr' | 'ar' | None (bilingue)
     top_k: int = 10
-    top_n: int = 4
+    top_n: int = 5
     history: List[HistoryMessage] = []
 
 
