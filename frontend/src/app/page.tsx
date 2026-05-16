@@ -1,19 +1,35 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { useChat, type UIMessage } from "@ai-sdk/react";
 import ReactMarkdown from "react-markdown";
-import { ArrowUp, ChevronDown, ChevronRight, RotateCcw, Building2, Landmark, FileCheck, BadgePercent } from "lucide-react";
+import {
+  ArrowUp, ChevronDown, ChevronRight, RotateCcw,
+  Building2, Landmark, FileCheck, BadgePercent,
+} from "lucide-react";
 import clsx from "clsx";
-import { postChat, getHealth } from "@/lib/api";
-import type { ChatResponse, ChunkInfo } from "@/lib/api";
+import { getHealth } from "@/lib/api";
+import type { ChunkInfo } from "@/lib/api";
 import { LogoDGI } from "@/components/Logos";
 
-interface Message {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  data?: ChatResponse;
+// ── Helpers ────────────────────────────────────────────────────────────────
+
+function getTextContent(msg: UIMessage): string {
+  return msg.parts
+    .filter((p): p is { type: "text"; text: string } => p.type === "text")
+    .map((p) => p.text)
+    .join("");
 }
+
+type ChunksData = { chunks: ChunkInfo[]; latency_retrieval_ms: number };
+type MetaData   = { log_id: number; latency_generation_ms: number; provider: string; model: string };
+
+function getDataPart<T>(msg: UIMessage, typeName: string): T | undefined {
+  return (msg.parts as Array<{ type: string; data?: unknown }>)
+    .find((p) => p.type === typeName)?.data as T | undefined;
+}
+
+// ── Chips ──────────────────────────────────────────────────────────────────
 
 const CHIPS = [
   { icon: Building2,    label: "Ventes immobilières",  query: "Quels sont les droits d'enregistrement applicables aux ventes immobilières ?" },
@@ -22,14 +38,29 @@ const CHIPS = [
   { icon: BadgePercent, label: "Exonérations",         query: "Quelles sont les exonérations prévues en matière de droits d'enregistrement ?" },
 ];
 
+// ── Page ───────────────────────────────────────────────────────────────────
+
 export default function ChatPage() {
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput]       = useState("");
-  const [loading, setLoading]   = useState(false);
-  const [online, setOnline]     = useState<boolean | null>(null);
+  const [online, setOnline]                     = useState<boolean | null>(null);
+  const [streamingStatus, setStreamingStatus]   = useState("");
+  const [input, setInput]                       = useState("");
 
   const bottomRef   = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const { messages, status, sendMessage, setMessages } = useChat({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    onData: (dataPart: any) => {
+      if (dataPart.type === "data-status" && dataPart.data?.text) {
+        setStreamingStatus(dataPart.data.text);
+      }
+    },
+    onFinish: () => setStreamingStatus(""),
+    onError: (e: Error) => console.error("Chat error:", e),
+  });
+
+  const isLoading = status === "submitted" || status === "streaming";
+  const isEmpty   = messages.length === 0;
 
   useEffect(() => {
     getHealth().then((h) => setOnline(h.status === "ok")).catch(() => setOnline(false));
@@ -39,34 +70,12 @@ export default function ChatPage() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  async function send(question?: string) {
+  function send(question?: string) {
     const q = (question ?? input).trim();
-    if (!q || loading) return;
-
+    if (!q || isLoading) return;
+    sendMessage({ text: q });
     setInput("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
-
-    const uid = `u-${Date.now()}`;
-    const tid = `t-${Date.now()}`;
-    setMessages((p) => [...p,
-      { id: uid, role: "user", content: q },
-      { id: tid, role: "assistant", content: "..." },
-    ]);
-    setLoading(true);
-
-    try {
-      const history = messages
-        .filter((m) => m.content !== "...")
-        .slice(-6)
-        .map((m) => ({ role: m.role, content: m.content }));
-
-      const data = await postChat({ question: q, langue: null, top_k: 20, top_n: 5, history });
-      setMessages((p) => p.map((m) => m.id === tid ? { ...m, content: data.answer, data } : m));
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Erreur inconnue";
-      setMessages((p) => p.map((m) => m.id === tid ? { ...m, content: `Erreur : ${msg}` } : m));
-    }
-    setLoading(false);
   }
 
   function onKey(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -80,18 +89,27 @@ export default function ChatPage() {
     t.style.height = Math.min(t.scrollHeight, 160) + "px";
   }
 
-  const isEmpty = messages.length === 0;
-
   return (
     <div className="flex flex-col flex-1 min-h-0">
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto">
         {isEmpty
-          ? <Hero onChip={send} />
+          ? <Hero onChip={(q) => send(q)} />
           : (
             <div className="max-w-[680px] mx-auto px-4 py-10 space-y-10">
-              {messages.map((m) => <Bubble key={m.id} msg={m} />)}
+              {messages.map((m: UIMessage) => (
+                <Bubble
+                  key={m.id}
+                  msg={m}
+                  isStreaming={
+                    isLoading &&
+                    m.role === "assistant" &&
+                    m.id === messages.filter((x: UIMessage) => x.role === "assistant").at(-1)?.id
+                  }
+                  streamingStatus={streamingStatus}
+                />
+              ))}
               <div ref={bottomRef} />
             </div>
           )
@@ -109,7 +127,7 @@ export default function ChatPage() {
               onKeyDown={onKey}
               placeholder="Posez votre question sur les droits d'enregistrement… أو اكتب سؤالك بالعربية"
               rows={1}
-              disabled={loading}
+              disabled={isLoading}
               className="w-full resize-none bg-transparent text-[14px] text-gray-800 placeholder-gray-400 focus:outline-none disabled:opacity-50 px-5 pt-4 pb-3 leading-relaxed min-h-[52px] max-h-[160px] block"
             />
             <div className="flex items-center justify-between px-4 pb-3">
@@ -134,7 +152,7 @@ export default function ChatPage() {
                 )}
                 <button
                   onClick={() => send()}
-                  disabled={loading || !input.trim()}
+                  disabled={isLoading || !input.trim()}
                   className="w-8 h-8 rounded-xl bg-jibaya-600 hover:bg-jibaya-500 disabled:bg-gray-100 disabled:text-gray-300 text-white flex items-center justify-center transition-all shadow-sm disabled:shadow-none"
                 >
                   <ArrowUp size={15} />
@@ -159,7 +177,6 @@ export default function ChatPage() {
 function Hero({ onChip }: { onChip: (q: string) => void }) {
   return (
     <div className="flex flex-col items-center justify-center min-h-[62vh] px-4 py-12 select-none">
-
       <div className="flex flex-col items-center mb-8">
         <div className="mb-5 drop-shadow-md">
           <LogoDGI size={68} />
@@ -191,16 +208,24 @@ function Hero({ onChip }: { onChip: (q: string) => void }) {
           </button>
         ))}
       </div>
-
     </div>
   );
 }
 
 // ── Bubble ─────────────────────────────────────────────────────────────────
 
-function Bubble({ msg }: { msg: Message }) {
-  const isUser     = msg.role === "user";
-  const isThinking = msg.content === "...";
+function Bubble({
+  msg,
+  isStreaming,
+  streamingStatus,
+}: {
+  msg: UIMessage;
+  isStreaming: boolean;
+  streamingStatus: string;
+}) {
+  const isUser    = msg.role === "user";
+  const textContent = getTextContent(msg);
+  const isThinking  = isStreaming && !textContent;
 
   if (isUser) {
     return (
@@ -209,11 +234,14 @@ function Bubble({ msg }: { msg: Message }) {
           dir="auto"
           className="max-w-[85%] bg-jibaya-600 text-white text-[14px] leading-relaxed rounded-2xl rounded-tr-sm px-5 py-3.5 shadow-sm"
         >
-          {msg.content}
+          {textContent}
         </div>
       </div>
     );
   }
+
+  const chunksData = getDataPart<ChunksData>(msg, "data-chunks");
+  const metaData   = getDataPart<MetaData>(msg, "data-meta");
 
   return (
     <div className="flex flex-col gap-3">
@@ -228,24 +256,26 @@ function Bubble({ msg }: { msg: Message }) {
       {/* Answer card */}
       <div className="bg-white rounded-2xl rounded-tl-sm border border-gray-100 shadow-[0_1px_8px_rgba(0,0,0,0.05)] px-6 py-5">
         {isThinking
-          ? <Dots />
+          ? <ThinkingState status={streamingStatus} />
           : (
             <div className="prose-answer text-[14px] leading-relaxed" dir="auto">
-              <ReactMarkdown>{msg.content}</ReactMarkdown>
+              <ReactMarkdown>{textContent}</ReactMarkdown>
             </div>
           )
         }
       </div>
 
-      {/* Meta */}
-      {msg.data && (
+      {/* Sources — appear as soon as retrieval data arrives */}
+      {chunksData && (
         <div className="pl-1 flex flex-col gap-1.5">
-          <p className="text-[11px] text-gray-400">
-            {msg.data.latency_retrieval_ms.toFixed(0)} ms récupération
-            &nbsp;·&nbsp;
-            {msg.data.latency_generation_ms.toFixed(0)} ms génération
-          </p>
-          {msg.data.chunks.length > 0 && <Sources chunks={msg.data.chunks} />}
+          {metaData && (
+            <p className="text-[11px] text-gray-400">
+              {chunksData.latency_retrieval_ms.toFixed(0)} ms récupération
+              &nbsp;·&nbsp;
+              {metaData.latency_generation_ms.toFixed(0)} ms génération
+            </p>
+          )}
+          {chunksData.chunks.length > 0 && <Sources chunks={chunksData.chunks} />}
         </div>
       )}
     </div>
@@ -301,16 +331,23 @@ function Sources({ chunks }: { chunks: ChunkInfo[] }) {
   );
 }
 
-function Dots() {
+// ── ThinkingState ──────────────────────────────────────────────────────────
+
+function ThinkingState({ status }: { status: string }) {
   return (
-    <div className="flex gap-1.5 items-center py-1">
-      {[0, 1, 2].map((i) => (
-        <span
-          key={i}
-          className="w-2 h-2 rounded-full bg-jibaya-200 animate-bounce"
-          style={{ animationDelay: `${i * 0.15}s` }}
-        />
-      ))}
+    <div className="flex items-center gap-3 py-1">
+      <div className="flex gap-1.5 items-center">
+        {[0, 1, 2].map((i) => (
+          <span
+            key={i}
+            className="w-2 h-2 rounded-full bg-jibaya-200 animate-bounce"
+            style={{ animationDelay: `${i * 0.15}s` }}
+          />
+        ))}
+      </div>
+      {status && (
+        <span className="text-[12px] text-gray-400 animate-pulse">{status}</span>
+      )}
     </div>
   );
 }

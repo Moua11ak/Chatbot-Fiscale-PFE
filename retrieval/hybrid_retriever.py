@@ -10,8 +10,6 @@ from retrieval.bm25_search import BM25Search
 from retrieval.reranker import BGEReranker
 from config.settings import TOP_K_RETRIEVAL, TOP_N_RERANK, USE_RERANKER
 
-# Nombre de candidats passes au reranker (multiple de top_n pour ne pas perdre de bons chunks)
-_RERANK_POOL_FACTOR = 3
 
 
 class HybridRetriever:
@@ -96,8 +94,8 @@ class HybridRetriever:
         )
 
         # 6. Construire le pool de candidats avec score RRF
-        # Si reranker actif : pool elargi (top_n * _RERANK_POOL_FACTOR) pour ne pas perdre de bons chunks
-        pool_size = min(len(fused), top_n * _RERANK_POOL_FACTOR) if self.reranker else top_n
+        # Reranker actif : envoie tous les candidats uniques jusqu'à top_k (meilleur rappel)
+        pool_size = min(len(fused), top_k) if self.reranker else top_n
         candidates: List[Dict] = []
         for chunk_id, rrf_score in fused[:pool_size]:
             chunk = chunk_by_id.get(chunk_id)
@@ -122,14 +120,15 @@ class HybridRetriever:
     def _reciprocal_rank_fusion(
         self,
         *ranked_lists: List[Tuple[str, float]],
-        k: int = 60,
+        k: int = 10,
     ) -> List[Tuple[str, float]]:
         """
         Reciprocal Rank Fusion : score = Σ 1 / (k + rank + 1) sur toutes les listes.
 
         Args:
             *ranked_lists: Listes de (chunk_id, score) triées par score décroissant.
-            k:             Constante RRF (défaut = 60, recommandation originale).
+            k:             Constante RRF. k=10 donne un écart 5x entre rang 0 et rang 20,
+                           vs k=60 (valeur originale pour listes de 1000+) qui donne seulement 1.3x.
 
         Returns:
             Liste de (chunk_id, rrf_score) triée par score décroissant.

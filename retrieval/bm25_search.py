@@ -3,6 +3,7 @@ Recherche BM25 sparse sur le corpus complet chargé depuis pgvector.
 L'index est construit en mémoire au démarrage et peut être rafraîchi.
 """
 from typing import List, Optional, Dict
+import re
 import numpy as np
 from rank_bm25 import BM25Okapi
 from loguru import logger
@@ -10,6 +11,16 @@ import psycopg2
 import psycopg2.extras
 
 from config.settings import TOP_K_RETRIEVAL, POSTGRES_URL
+
+
+def _tokenize(text: str) -> List[str]:
+    """
+    Tokenize for BM25: split on whitespace, apostrophes (French contractions),
+    and hyphens. Filter single-character tokens (l', d', j', etc.).
+    Handles both ASCII apostrophe (') and Unicode right single quote (').
+    """
+    tokens = re.split(r"[\s'’\-]+", text.lower())
+    return [t for t in tokens if len(t) > 1]
 
 
 class BM25Search:
@@ -64,7 +75,7 @@ class BM25Search:
 
     def _build_index(self):
         """Tokenise les textes et construit BM25Okapi."""
-        tokenized = [c["text"].lower().split() for c in self._chunks]
+        tokenized = [_tokenize(c["text"]) for c in self._chunks]
         self._index = BM25Okapi(tokenized)
         # Index rapide chunk_id → position dans self._chunks
         self._id_to_pos = {c["chunk_id"]: i for i, c in enumerate(self._chunks)}
@@ -102,7 +113,7 @@ class BM25Search:
             logger.warning("BM25Search : index vide, aucun résultat.")
             return []
 
-        tokenized_query = query.lower().split()
+        tokenized_query = _tokenize(query)
         scores = self._index.get_scores(tokenized_query)
 
         # Trier par score décroissant

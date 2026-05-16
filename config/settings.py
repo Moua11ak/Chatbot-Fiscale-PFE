@@ -39,8 +39,9 @@ LLM_PROVIDER    = os.getenv("LLM_PROVIDER", "mistral")
 LLM_MODEL       = os.getenv("LLM_MODEL", "mistral-small-latest")
 MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY", "")
 OPENAI_API_KEY  = os.getenv("OPENAI_API_KEY", "")
-MAX_TOKENS      = int(os.getenv("MAX_TOKENS", 1000))
-TEMPERATURE     = float(os.getenv("TEMPERATURE", 0.1))
+MAX_TOKENS        = int(os.getenv("MAX_TOKENS", 1000))
+TEMPERATURE       = float(os.getenv("TEMPERATURE", 0.1))
+FREQUENCY_PENALTY = float(os.getenv("FREQUENCY_PENALTY", 0.0))
 
 # ── Groq (LLM chunking — legacy) ──────────────────────────────────────────
 GROQ_API_KEY      = os.getenv("GROQ_API_KEY", "")

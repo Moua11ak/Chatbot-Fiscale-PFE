@@ -2,6 +2,8 @@ from pydantic import BaseModel
 from typing import List, Optional, Dict
 from datetime import datetime
 
+from config.settings import TOP_K_RETRIEVAL, TOP_N_RERANK
+
 
 class HistoryMessage(BaseModel):
     role: str     # "user" | "assistant"
@@ -11,8 +13,8 @@ class HistoryMessage(BaseModel):
 class ChatRequest(BaseModel):
     question: str
     langue: Optional[str] = None   # 'fr' | 'ar' | None (bilingue)
-    top_k: int = 10
-    top_n: int = 5
+    top_k: int = TOP_K_RETRIEVAL
+    top_n: int = TOP_N_RERANK
     history: List[HistoryMessage] = []
 
 

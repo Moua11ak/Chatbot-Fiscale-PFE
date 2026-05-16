@@ -1,39 +1,57 @@
-import { NextRequest, NextResponse } from "next/server";
-
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
-export async function POST(req: NextRequest) {
-  const body = await req.json();
+type UIMessagePart = { type: string; text?: string };
+type UIMessage = { role: string; parts?: UIMessagePart[]; content?: string };
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 120_000);
+function extractText(msg: UIMessage): string {
+  // v6 format: parts array
+  if (msg.parts) {
+    return msg.parts
+      .filter((p) => p.type === "text")
+      .map((p) => p.text ?? "")
+      .join("");
+  }
+  // fallback: plain content string
+  return msg.content ?? "";
+}
 
+export async function POST(req: Request) {
+  const { messages } = await req.json() as { messages: UIMessage[] };
+
+  const question = extractText(messages[messages.length - 1]);
+  const history = messages.slice(-7, -1).map((m) => ({
+    role: m.role,
+    content: extractText(m),
+  }));
+
+  let upstream: Response;
   try {
-    const res = await fetch("http://localhost:8003/api/chat", {
+    upstream = await fetch("http://localhost:8003/api/chat/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: controller.signal,
+      body: JSON.stringify({ question, langue: null, top_k: 20, top_n: 15, history }),
+      signal: AbortSignal.timeout(120_000),
     });
-
-    clearTimeout(timeoutId);
-    const data = await res.json();
-
-    if (!res.ok) {
-      return NextResponse.json(data, { status: res.status });
-    }
-    return NextResponse.json(data);
-  } catch (err) {
-    clearTimeout(timeoutId);
-    if (err instanceof Error && err.name === "AbortError") {
-      return NextResponse.json(
-        { detail: "Timeout — la génération a pris trop de temps (>2 min)" },
-        { status: 504 }
-      );
-    }
-    return NextResponse.json(
-      { detail: "Erreur de connexion au backend" },
-      { status: 502 }
+  } catch {
+    return new Response(
+      JSON.stringify({ error: "Erreur de connexion au backend" }),
+      { status: 502, headers: { "Content-Type": "application/json" } }
     );
   }
+
+  if (!upstream.ok) {
+    const text = await upstream.text();
+    return new Response(text, { status: upstream.status });
+  }
+
+  return new Response(upstream.body, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      "Connection": "keep-alive",
+      "X-Accel-Buffering": "no",
+      "x-vercel-ai-ui-message-stream": "v1",
+    },
+  });
 }

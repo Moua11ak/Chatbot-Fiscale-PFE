@@ -11,6 +11,9 @@ Lancement :
 import sys
 import re
 import time
+import json
+import uuid
+import asyncio
 from datetime import datetime
 from pathlib import Path
 from contextlib import asynccontextmanager
@@ -19,14 +22,14 @@ from typing import List
 
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 from loguru import logger
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from retrieval.hybrid_retriever import HybridRetriever
 from generation.prompt_builder import build_rag_prompt, chunk_context_string, SYSTEM_PROMPT
-from generation.llm_client import get_llm_response, reformulate_query
+from generation.llm_client import get_llm_response, reformulate_query, get_llm_response_stream
 from ingestion.embedder import test_connection, get_stats, embed_chunks, upsert_chunks
 from config.settings import (
     LLM_PROVIDER, LLM_MODEL,
@@ -144,6 +147,8 @@ def chat(request: ChatRequest):
     retrieval_query = request.question
     if history:
         retrieval_query = reformulate_query(request.question, history)
+        if not retrieval_query.strip():
+            retrieval_query = request.question
         if retrieval_query != request.question:
             logger.debug(f"Query reformulée : '{retrieval_query}'")
 
@@ -217,6 +222,137 @@ def chat(request: ChatRequest):
         provider=LLM_PROVIDER,
         model=LLM_MODEL,
     )
+
+
+def _sse(obj: dict) -> str:
+    return "data: " + json.dumps(obj, ensure_ascii=False) + "\n\n"
+
+
+_STREAM_HEADERS = {
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-cache",
+    "Connection": "keep-alive",
+    "X-Accel-Buffering": "no",
+    "x-vercel-ai-ui-message-stream": "v1",
+}
+
+
+@app.post("/api/chat/stream")
+async def chat_stream(request: ChatRequest):
+    """Streaming endpoint — emits Vercel AI SDK UI Message Stream v1 (SSE)."""
+    if _retriever is None:
+        raise HTTPException(status_code=503, detail="Retriever non initialise")
+
+    # Small talk short-circuit
+    small_talk = _small_talk_response(request.question)
+    if small_talk:
+        text_id = str(uuid.uuid4())
+        async def _st():
+            yield _sse({"type": "start"})
+            yield _sse({"type": "text-start", "id": text_id})
+            for char in small_talk:
+                yield _sse({"type": "text-delta", "id": text_id, "delta": char})
+            yield _sse({"type": "text-end", "id": text_id})
+            yield _sse({"type": "finish", "finishReason": "stop"})
+            yield "data: [DONE]\n\n"
+        return StreamingResponse(_st(), media_type="text/event-stream", headers=_STREAM_HEADERS)
+
+    async def generate():
+        history = [{"role": m.role, "content": m.content} for m in request.history]
+        text_id = str(uuid.uuid4())
+
+        yield _sse({"type": "start"})
+
+        # 1 — optional query reformulation
+        retrieval_query = request.question
+        if history:
+            yield _sse({"type": "data-status", "data": {"text": "Reformulation de la question..."}, "transient": True})
+            retrieval_query = await asyncio.to_thread(
+                reformulate_query, request.question, history
+            )
+            if not retrieval_query.strip():
+                retrieval_query = request.question
+
+        # 2 — retrieval
+        yield _sse({"type": "data-status", "data": {"text": "Recherche dans le corpus DGI..."}, "transient": True})
+        t0 = time.perf_counter()
+        chunks = await asyncio.to_thread(
+            lambda: _retriever.retrieve(
+                query=retrieval_query,
+                top_k=request.top_k,
+                top_n=request.top_n,
+            )
+        )
+
+        # low-score fallback
+        if history and retrieval_query != request.question and chunks:
+            max_score = max(
+                c.get("rerank_score") or c.get("rrf_score") or c.get("score") or 0
+                for c in chunks
+            )
+            if max_score < 0.25:
+                chunks = await asyncio.to_thread(
+                    lambda: _retriever.retrieve(
+                        query=request.question,
+                        top_k=request.top_k,
+                        top_n=request.top_n,
+                    )
+                )
+        latency_retrieval = (time.perf_counter() - t0) * 1000
+
+        chunk_infos = [
+            {
+                "source_file": c.get("source_file", ""),
+                "context": chunk_context_string(c),
+                "excerpt": (c.get("text") or "")[:200],
+                "rerank_score": c.get("rerank_score"),
+                "rrf_score": c.get("rrf_score"),
+                "score": c.get("score"),
+                "est_abroge": c.get("est_abroge", False),
+            }
+            for c in chunks
+        ]
+
+        # emit sources before text starts so they appear while answer streams
+        yield _sse({"type": "data-chunks", "data": {"chunks": chunk_infos, "latency_retrieval_ms": round(latency_retrieval, 1)}})
+
+        # 3 — generation (streaming tokens)
+        yield _sse({"type": "data-status", "data": {"text": "Génération de la réponse..."}, "transient": True})
+        t1 = time.perf_counter()
+        prompt = build_rag_prompt(request.question, chunks, history)
+
+        full_answer = ""
+        yield _sse({"type": "text-start", "id": text_id})
+        async for delta in get_llm_response_stream(prompt, system_prompt=SYSTEM_PROMPT):
+            full_answer += delta
+            yield _sse({"type": "text-delta", "id": text_id, "delta": delta})
+        yield _sse({"type": "text-end", "id": text_id})
+
+        latency_generation = (time.perf_counter() - t1) * 1000
+
+        # persist
+        record_id = log_qa(
+            question=request.question,
+            answer=full_answer,
+            chunks=[ChunkInfo(**c) for c in chunk_infos],
+            langue=request.langue,
+            top_k=request.top_k,
+            top_n=request.top_n,
+            latency_retrieval_ms=round(latency_retrieval, 1),
+            latency_generation_ms=round(latency_generation, 1),
+            provider=LLM_PROVIDER,
+            model=LLM_MODEL,
+        )
+        logger.info(
+            f"Stream id={record_id} | '{request.question[:60]}' "
+            f"| {latency_retrieval:.0f}ms retrieval + {latency_generation:.0f}ms generation"
+        )
+
+        yield _sse({"type": "data-meta", "data": {"log_id": record_id, "latency_generation_ms": round(latency_generation, 1), "provider": LLM_PROVIDER, "model": LLM_MODEL}})
+        yield _sse({"type": "finish", "finishReason": "stop"})
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(generate(), media_type="text/event-stream", headers=_STREAM_HEADERS)
 
 
 @app.get("/api/health", response_model=HealthResponse)
