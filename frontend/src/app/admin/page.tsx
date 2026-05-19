@@ -1,17 +1,21 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Upload, FileText, RefreshCw, CheckCircle, AlertCircle, Clock, Database, BookOpen, Star } from "lucide-react";
+import {
+  Upload, FileText, RefreshCw, CheckCircle, AlertCircle, Clock,
+  Database, BookOpen, Star, ArrowLeft,
+} from "lucide-react";
 import clsx from "clsx";
 import { getStats, getLogs, annotateLog, exportRAGAS } from "@/lib/api";
 import type { LogEntry, StatsResponse } from "@/lib/api";
+import { LogoDgiFull } from "@/components/Logos";
 
 type Tab = "corpus" | "logs";
 
 export default function AdminPage() {
-  const [tab, setTab]           = useState<Tab>("corpus");
-  const [stats, setStats]       = useState<StatsResponse | null>(null);
-  const [logs, setLogs]         = useState<LogEntry[]>([]);
+  const [tab, setTab]                   = useState<Tab>("corpus");
+  const [stats, setStats]               = useState<StatsResponse | null>(null);
+  const [logs, setLogs]                 = useState<LogEntry[]>([]);
   const [loadingStats, setLoadingStats] = useState(true);
   const [loadingLogs, setLoadingLogs]   = useState(false);
 
@@ -31,64 +35,89 @@ export default function AdminPage() {
   useEffect(() => { if (tab === "logs") refreshLogs(); }, [tab, refreshLogs]);
 
   return (
-    <div className="max-w-5xl mx-auto w-full px-6 py-10 space-y-8">
+    <div className="min-h-screen flex flex-col bg-paper">
+      <AdminHeader />
 
-      {/* Page header */}
-      <div className="flex items-end justify-between">
-        <div>
-          <p className="text-[11px] font-semibold text-gold-500 uppercase tracking-widest mb-1">
-            Panneau d'administration
-          </p>
-          <h2 className="text-2xl font-bold text-jibaya-800" style={{ fontFamily: "Georgia, serif" }}>
-            Gestion du corpus
-          </h2>
-          <p className="text-gray-400 text-sm mt-1">
-            Ajoutez des documents, consultez les interactions et exportez le dataset d'évaluation.
-          </p>
-        </div>
-        <button
-          onClick={refreshStats}
-          className="flex items-center gap-2 text-sm text-gray-400 hover:text-jibaya-600 border border-gray-200 hover:border-jibaya-300 bg-white px-4 py-2 rounded-xl transition-all"
-        >
-          <RefreshCw size={13} className={loadingStats ? "animate-spin" : ""} />
-          Actualiser
-        </button>
-      </div>
+      <main className="flex-1">
+        <div className="max-w-[1100px] mx-auto w-full px-8 py-10 space-y-8">
 
-      {/* Stat cards */}
-      <div className="grid grid-cols-3 gap-4">
-        <StatCard icon={Database}  label="Chunks indexés"       value={stats?.total_chunks ?? "—"}                           loading={loadingStats} accent />
-        <StatCard icon={FileText}  label="Documents"            value={stats ? Object.keys(stats.by_source_file).length : "—"} loading={loadingStats} />
-        <StatCard icon={BookOpen}  label="Types de documents"   value={stats ? Object.keys(stats.by_doc_type).length : "—"}   loading={loadingStats} />
-      </div>
-
-      {/* Tabs */}
-      <div className="border-b border-gray-200">
-        <div className="flex gap-0">
-          {(["corpus", "logs"] as Tab[]).map((t) => (
+          {/* Page header */}
+          <div className="flex items-end justify-between flex-wrap gap-4">
+            <div>
+              <p className="eyebrow mb-1.5">Panneau d'administration</p>
+              <h1 className="text-[28px] md:text-[32px] font-bold text-navy-900 tracking-[-0.01em]">
+                Gestion du corpus
+              </h1>
+              <p className="text-grey-700 text-sm mt-1.5 max-w-[640px]">
+                Ajoutez des documents, consultez les interactions et exportez le dataset d'évaluation.
+              </p>
+            </div>
             <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={clsx(
-                "px-5 py-3 text-sm font-medium border-b-2 -mb-px transition-all",
-                tab === t
-                  ? "border-jibaya-600 text-jibaya-700"
-                  : "border-transparent text-gray-400 hover:text-gray-600 hover:border-gray-300"
-              )}
+              onClick={refreshStats}
+              className="inline-flex items-center gap-2 text-sm text-grey-700 hover:text-navy-800 border border-navy-900/15 hover:border-navy-700 bg-white px-4 py-2 rounded-lg transition-colors"
             >
-              {t === "corpus" ? "Corpus documentaire" : "Historique Q&A"}
+              <RefreshCw size={13} className={loadingStats ? "animate-spin" : ""} />
+              Actualiser
             </button>
-          ))}
-        </div>
-      </div>
+          </div>
 
-      {tab === "corpus" && <CorpusTab stats={stats} loading={loadingStats} onRefreshStats={refreshStats} />}
-      {tab === "logs"   && <LogsTab logs={logs} loading={loadingLogs} onRefresh={refreshLogs} />}
+          {/* Stat cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <StatCard icon={Database}  label="Chunks indexés"       value={stats?.total_chunks ?? "—"}                                 loading={loadingStats} accent />
+            <StatCard icon={FileText}  label="Documents"            value={stats ? Object.keys(stats.by_source_file).length : "—"}     loading={loadingStats} />
+            <StatCard icon={BookOpen}  label="Types de documents"   value={stats ? Object.keys(stats.by_doc_type).length : "—"}        loading={loadingStats} />
+          </div>
+
+          {/* Tabs */}
+          <div className="border-b border-navy-900/10">
+            <div className="flex gap-0">
+              {(["corpus", "logs"] as Tab[]).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setTab(t)}
+                  className={clsx(
+                    "px-5 py-3 text-sm font-semibold border-b-2 -mb-px transition-all",
+                    tab === t
+                      ? "border-navy-700 text-navy-800"
+                      : "border-transparent text-grey-500 hover:text-grey-700 hover:border-navy-200"
+                  )}
+                >
+                  {t === "corpus" ? "Corpus documentaire" : "Historique Q&A"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {tab === "corpus" && <CorpusTab stats={stats} loading={loadingStats} onRefreshStats={refreshStats} />}
+          {tab === "logs"   && <LogsTab logs={logs} loading={loadingLogs} onRefresh={refreshLogs} />}
+        </div>
+      </main>
     </div>
   );
 }
 
-// ── Stat Card ──────────────────────────────────────────────────────────────
+// ── Admin header ───────────────────────────────────────────────────────────
+
+function AdminHeader() {
+  return (
+    <header className="bg-paper border-b border-navy-900/10">
+      <div className="max-w-[1200px] mx-auto px-8 h-[72px] flex items-center justify-between">
+        <a href="/" className="flex items-center" aria-label="DGI">
+          <LogoDgiFull height={48} />
+        </a>
+        <a
+          href="/"
+          className="inline-flex items-center gap-2 text-[13px] font-semibold text-grey-700 hover:text-navy-800 transition-colors"
+        >
+          <ArrowLeft size={14} />
+          Retour à l'accueil
+        </a>
+      </div>
+    </header>
+  );
+}
+
+// ── Stat card ──────────────────────────────────────────────────────────────
 
 function StatCard({
   icon: Icon, label, value, loading, accent,
@@ -97,26 +126,26 @@ function StatCard({
 }) {
   return (
     <div className={clsx(
-      "bg-white rounded-2xl border p-5 flex items-center gap-4 transition-shadow hover:shadow-md",
-      accent ? "border-gold-300/60" : "border-gray-100"
+      "bg-white rounded-xl border p-5 flex items-center gap-4 transition-shadow shadow-1 hover:shadow-2",
+      accent ? "border-gold-300/60" : "border-navy-900/10"
     )}>
       <div className={clsx(
-        "w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0",
-        accent ? "bg-gold-50" : "bg-jibaya-50"
+        "w-11 h-11 rounded-lg flex items-center justify-center flex-shrink-0",
+        accent ? "bg-gold-100" : "bg-navy-050"
       )}>
-        <Icon size={20} className={accent ? "text-gold-500" : "text-jibaya-500"} />
+        <Icon size={20} className={accent ? "text-gold-700" : "text-navy-700"} strokeWidth={1.6} />
       </div>
       <div>
-        <p className="text-xs text-gray-400 font-medium mb-0.5">{label}</p>
-        <p className="text-2xl font-bold text-jibaya-800">
-          {loading ? <span className="text-gray-200 animate-pulse">—</span> : value}
+        <p className="text-xs text-grey-500 font-medium mb-0.5">{label}</p>
+        <p className="text-[26px] font-bold text-navy-900">
+          {loading ? <span className="text-grey-200 animate-pulse">—</span> : value}
         </p>
       </div>
     </div>
   );
 }
 
-// ── Corpus Tab ─────────────────────────────────────────────────────────────
+// ── Corpus tab ─────────────────────────────────────────────────────────────
 
 function CorpusTab({ stats, loading, onRefreshStats }: {
   stats: StatsResponse | null;
@@ -188,10 +217,10 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
   return (
     <div className="space-y-6">
       {/* Upload card */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-6 space-y-4">
+      <div className="bg-white rounded-xl border border-navy-900/10 p-6 space-y-4 shadow-1">
         <div>
-          <p className="text-sm font-semibold text-jibaya-700 mb-0.5">Ajouter un document</p>
-          <p className="text-xs text-gray-400">Fiches DGI, Notes Communes, Circulaires, Code fiscal</p>
+          <p className="text-sm font-semibold text-navy-800 mb-0.5">Ajouter un document</p>
+          <p className="text-xs text-grey-500">Fiches DGI, Notes Communes, Circulaires, Code fiscal</p>
         </div>
 
         {/* Lang pills */}
@@ -201,8 +230,10 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
               key={l}
               onClick={() => setLang(l)}
               className={clsx(
-                "px-4 py-1.5 rounded-xl text-[13px] font-medium border transition-all",
-                lang === l ? "bg-jibaya-600 text-white border-jibaya-600 shadow-sm" : "bg-white text-gray-500 border-gray-200 hover:border-jibaya-300"
+                "px-4 py-1.5 rounded-full text-[13px] font-semibold border transition-all",
+                lang === l
+                  ? "bg-navy-700 text-white border-navy-700 shadow-1"
+                  : "bg-white text-grey-700 border-navy-900/15 hover:border-navy-700"
               )}
             >
               {l === "fr" ? "Français" : l === "ar" ? "Arabe · عربي" : "Autre"}
@@ -213,8 +244,10 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
         {/* Drop zone */}
         <label
           className={clsx(
-            "flex flex-col items-center justify-center w-full h-36 border-2 border-dashed rounded-2xl cursor-pointer transition-all",
-            dragOver ? "border-jibaya-400 bg-jibaya-50/60" : "border-gray-200 bg-gray-50/50 hover:border-jibaya-300 hover:bg-jibaya-50/40"
+            "flex flex-col items-center justify-center w-full h-36 border-2 border-dashed rounded-xl cursor-pointer transition-all",
+            dragOver
+              ? "border-navy-400 bg-navy-050"
+              : "border-navy-900/15 bg-grey-050 hover:border-navy-700 hover:bg-navy-050/60"
           )}
           onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
           onDragLeave={() => setDragOver(false)}
@@ -223,14 +256,14 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
           <input type="file" accept=".pdf" className="hidden" onChange={(e) => handleUpload(e.target.files)} />
           {uploading ? (
             <div className="flex flex-col items-center gap-2">
-              <RefreshCw size={22} className="text-jibaya-500 animate-spin" />
-              <p className="text-sm text-jibaya-600 font-medium">Ingestion en cours…</p>
+              <RefreshCw size={22} className="text-navy-700 animate-spin" />
+              <p className="text-sm text-navy-800 font-semibold">Ingestion en cours…</p>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2">
-              <Upload size={22} className="text-gray-300" />
-              <p className="text-sm text-gray-500">
-                Glissez un PDF ou <span className="text-jibaya-600 underline underline-offset-2">parcourez</span>
+              <Upload size={22} className="text-grey-400" strokeWidth={1.6} />
+              <p className="text-sm text-grey-700">
+                Glissez un PDF ou <span className="text-navy-700 font-semibold underline underline-offset-2">parcourez</span>
               </p>
             </div>
           )}
@@ -238,20 +271,22 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
 
         {processing && (
           <div className="space-y-2">
-            <div className="flex items-center gap-2 text-[13px] text-jibaya-600 font-medium">
+            <div className="flex items-center gap-2 text-[13px] text-navy-800 font-semibold">
               <RefreshCw size={13} className="animate-spin flex-shrink-0" />
               <span>Indexation en cours — parse · embed · pgvector…</span>
             </div>
-            <div className="h-1.5 bg-jibaya-100 rounded-full overflow-hidden">
-              <div className="h-full w-full bg-jibaya-400 rounded-full animate-pulse" />
+            <div className="h-1.5 bg-navy-100 rounded-full overflow-hidden">
+              <div className="h-full w-full bg-navy-500 rounded-full animate-pulse" />
             </div>
           </div>
         )}
 
         {uploadStatus !== "idle" && (
           <div className={clsx(
-            "flex items-center gap-2.5 text-sm rounded-xl px-4 py-3 border",
-            uploadStatus === "success" ? "bg-green-50 text-green-700 border-green-100" : "bg-red-50 text-red-600 border-red-100"
+            "flex items-center gap-2.5 text-sm rounded-lg px-4 py-3 border",
+            uploadStatus === "success"
+              ? "bg-emerald-50 text-emerald-700 border-emerald-100"
+              : "bg-red-50 text-red-700 border-red-100"
           )}>
             {uploadStatus === "success" ? <CheckCircle size={15} /> : <AlertCircle size={15} />}
             {uploadMessage}
@@ -260,36 +295,36 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
       </div>
 
       {/* Document list */}
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-50 flex items-center justify-between">
-          <p className="text-sm font-semibold text-jibaya-700">Documents indexés</p>
-          <span className="text-xs text-gray-400">
+      <div className="bg-white rounded-xl border border-navy-900/10 overflow-hidden shadow-1">
+        <div className="px-6 py-4 border-b border-navy-900/[0.06] flex items-center justify-between">
+          <p className="text-sm font-semibold text-navy-800">Documents indexés</p>
+          <span className="text-xs text-grey-500">
             {stats ? Object.keys(stats.by_source_file).length : "—"} documents
           </span>
         </div>
 
         {loading ? (
-          <div className="px-6 py-10 text-center text-gray-300 text-sm animate-pulse">Chargement…</div>
+          <div className="px-6 py-10 text-center text-grey-400 text-sm animate-pulse">Chargement…</div>
         ) : !stats || Object.keys(stats.by_source_file).length === 0 ? (
-          <div className="px-6 py-10 text-center text-gray-400 text-sm">Aucun document indexé</div>
+          <div className="px-6 py-10 text-center text-grey-500 text-sm">Aucun document indexé</div>
         ) : (
-          <div className="divide-y divide-gray-50">
+          <div className="divide-y divide-navy-900/[0.06]">
             {Object.entries(stats.by_source_file).sort((a, b) => b[1] - a[1]).map(([file, count]) => {
-              const isAr = /[\u0600-\u06FF]/.test(file);
+              const isAr = /[؀-ۿ]/.test(file);
               return (
-                <div key={file} className="flex items-center justify-between px-6 py-3.5 hover:bg-gray-50/60 transition-colors">
+                <div key={file} className="flex items-center justify-between px-6 py-3.5 hover:bg-grey-050 transition-colors">
                   <div className="flex items-center gap-3 min-w-0">
-                    <FileText size={14} className="text-gray-300 flex-shrink-0" />
+                    <FileText size={14} className="text-grey-400 flex-shrink-0" strokeWidth={1.6} />
                     <span
-                      className="text-[13px] font-medium text-gray-700 truncate"
+                      className="text-[13px] font-medium text-grey-800 truncate"
                       dir={isAr ? "rtl" : "ltr"}
                     >
                       {file.replace(".pdf", "")}
                     </span>
                   </div>
                   <div className="flex items-center gap-3 flex-shrink-0 ml-4">
-                    <span className="text-xs text-gray-400">{count} chunks</span>
-                    <span className="flex items-center gap-1 text-[11px] bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-full px-2 py-0.5 font-medium">
+                    <span className="text-xs text-grey-500">{count} chunks</span>
+                    <span className="flex items-center gap-1 text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-100 rounded-full px-2 py-0.5 font-semibold">
                       <CheckCircle size={9} />
                       Indexé
                     </span>
@@ -304,7 +339,7 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
   );
 }
 
-// ── Logs Tab ───────────────────────────────────────────────────────────────
+// ── Logs tab ───────────────────────────────────────────────────────────────
 
 function LogsTab({ logs, loading, onRefresh }: { logs: LogEntry[]; loading: boolean; onRefresh: () => void }) {
   const [annotating, setAnnotating]   = useState<number | null>(null);
@@ -314,6 +349,15 @@ function LogsTab({ logs, loading, onRefresh }: { logs: LogEntry[]; loading: bool
     if (!groundTruth.trim()) return;
     try {
       await annotateLog(logId, groundTruth.trim(), true);
+      setAnnotating(null); setGroundTruth(""); onRefresh();
+    } catch { alert("Annotation échouée"); }
+  }
+
+  async function submitWithVerdict(logId: number, tag: "VALID" | "PARTIAL" | "INVALID") {
+    const note = groundTruth.trim();
+    const text = note ? `[${tag}] ${note}` : `[${tag}]`;
+    try {
+      await annotateLog(logId, text, tag === "VALID");
       setAnnotating(null); setGroundTruth(""); onRefresh();
     } catch { alert("Annotation échouée"); }
   }
@@ -333,23 +377,23 @@ function LogsTab({ logs, loading, onRefresh }: { logs: LogEntry[]; loading: bool
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-400">
-          <span className="font-semibold text-jibaya-700">{goldenCount}</span> entrée{goldenCount > 1 ? "s" : ""} dorée{goldenCount > 1 ? "s" : ""}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <p className="text-sm text-grey-700">
+          <span className="font-semibold text-navy-800">{goldenCount}</span> entrée{goldenCount > 1 ? "s" : ""} dorée{goldenCount > 1 ? "s" : ""}
           &nbsp;sur&nbsp;
-          <span className="font-semibold text-jibaya-700">{logs.length}</span>
+          <span className="font-semibold text-navy-800">{logs.length}</span>
         </p>
         <div className="flex gap-2">
           <button
             onClick={onRefresh}
-            className="flex items-center gap-1.5 text-sm border border-gray-200 bg-white hover:bg-gray-50 px-4 py-2 rounded-xl transition-colors text-gray-500"
+            className="inline-flex items-center gap-1.5 text-sm border border-navy-900/15 bg-white hover:bg-grey-050 px-4 py-2 rounded-lg transition-colors text-grey-700"
           >
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
             Actualiser
           </button>
           <button
             onClick={handleExport}
-            className="flex items-center gap-1.5 text-sm bg-gold-400 hover:bg-gold-500 text-white px-4 py-2 rounded-xl transition-colors font-medium shadow-sm"
+            className="inline-flex items-center gap-1.5 text-sm bg-gold-600 hover:bg-gold-700 text-white px-4 py-2 rounded-lg transition-colors font-semibold shadow-1"
           >
             <Star size={13} />
             Exporter dataset doré
@@ -358,35 +402,35 @@ function LogsTab({ logs, loading, onRefresh }: { logs: LogEntry[]; loading: bool
       </div>
 
       {loading ? (
-        <div className="text-center py-16 text-gray-300 text-sm animate-pulse">Chargement…</div>
+        <div className="text-center py-16 text-grey-400 text-sm animate-pulse">Chargement…</div>
       ) : logs.length === 0 ? (
-        <div className="text-center py-16 text-gray-400 text-sm">Aucune interaction enregistrée</div>
+        <div className="text-center py-16 text-grey-500 text-sm">Aucune interaction enregistrée</div>
       ) : (
-        <div className="bg-white rounded-2xl border border-gray-100 divide-y divide-gray-50 overflow-hidden">
+        <div className="bg-white rounded-xl border border-navy-900/10 divide-y divide-navy-900/[0.06] overflow-hidden shadow-1">
           {logs.map((log) => (
-            <div key={log.id} className="px-6 py-4 hover:bg-gray-50/50 transition-colors">
+            <div key={log.id} className="px-6 py-4 hover:bg-grey-050 transition-colors">
               <div className="flex items-start gap-4">
                 <div className="flex-1 min-w-0 space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     {log.is_golden && (
-                      <span className="flex items-center gap-1 text-[11px] bg-gold-50 text-gold-500 border border-gold-200 rounded-full px-2 py-0.5 font-semibold">
+                      <span className="flex items-center gap-1 text-[11px] bg-gold-100 text-gold-900 border border-gold-300 rounded-full px-2 py-0.5 font-bold">
                         <Star size={9} />
                         Doré
                       </span>
                     )}
-                    <span className="flex items-center gap-1 text-[11px] text-gray-400">
+                    <span className="flex items-center gap-1 text-[11px] text-grey-500">
                       <Clock size={10} />
                       {new Date(log.created_at).toLocaleString("fr-TN")}
                     </span>
-                    <span className="text-[11px] text-gray-300">
+                    <span className="text-[11px] text-grey-400 font-mono">
                       {log.latency_retrieval_ms?.toFixed(0)}ms + {log.latency_generation_ms?.toFixed(0)}ms
                     </span>
                   </div>
-                  <p className="text-[13px] font-semibold text-gray-800" dir="auto">{log.question}</p>
-                  <p className="text-[13px] text-gray-500 line-clamp-2 leading-relaxed">{log.answer}</p>
+                  <p className="text-[13px] font-semibold text-navy-900" dir="auto">{log.question}</p>
+                  <p className="text-[13px] text-grey-700 line-clamp-2 leading-relaxed">{log.answer}</p>
                   {log.ground_truth && (
-                    <div className="bg-green-50 border border-green-100 rounded-xl px-3 py-2 mt-1">
-                      <p className="text-[12px] text-green-700 leading-relaxed">
+                    <div className="bg-emerald-50 border border-emerald-100 rounded-lg px-3 py-2 mt-1">
+                      <p className="text-[12px] text-emerald-800 leading-relaxed">
                         <span className="font-semibold">Référence :</span> {log.ground_truth}
                       </p>
                     </div>
@@ -395,7 +439,7 @@ function LogsTab({ logs, loading, onRefresh }: { logs: LogEntry[]; loading: bool
                 {!log.is_golden && annotating !== log.id && (
                   <button
                     onClick={() => { setAnnotating(log.id); setGroundTruth(""); }}
-                    className="text-[12px] text-jibaya-500 hover:text-jibaya-700 border border-jibaya-200 hover:bg-jibaya-50 px-3 py-1.5 rounded-lg flex-shrink-0 transition-colors font-medium"
+                    className="text-[12px] font-semibold text-navy-700 hover:text-navy-800 border border-navy-200 hover:bg-navy-050 px-3 py-1.5 rounded-md flex-shrink-0 transition-colors"
                   >
                     Annoter
                   </button>
@@ -403,26 +447,44 @@ function LogsTab({ logs, loading, onRefresh }: { logs: LogEntry[]; loading: bool
               </div>
 
               {annotating === log.id && (
-                <div className="mt-3 pt-3 border-t border-gray-100 space-y-2">
-                  <p className="text-[12px] font-semibold text-gray-500">Réponse de référence (validée par l'expert)</p>
+                <div className="mt-3 pt-3 border-t border-navy-900/[0.06] space-y-2">
+                  <p className="text-[12px] font-semibold text-grey-700">Réponse de référence (validée par l'expert)</p>
                   <textarea
                     value={groundTruth}
                     onChange={(e) => setGroundTruth(e.target.value)}
                     rows={3}
                     placeholder="Saisir la réponse correcte…"
-                    className="w-full text-sm border border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-jibaya-500/20 focus:border-jibaya-400 resize-none transition-all"
+                    className="w-full text-sm border border-navy-900/15 rounded-lg px-4 py-3 focus:outline-none focus:border-navy-700 resize-none transition-all"
                   />
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 flex-wrap">
                     <button
                       onClick={() => submit(log.id)}
                       disabled={!groundTruth.trim()}
-                      className="text-sm bg-jibaya-600 hover:bg-jibaya-500 disabled:bg-gray-100 disabled:text-gray-400 text-white px-4 py-2 rounded-xl font-medium transition-colors"
+                      className="text-sm bg-navy-700 hover:bg-navy-600 disabled:bg-grey-200 disabled:text-grey-500 text-white px-4 py-2 rounded-lg font-semibold transition-colors"
                     >
                       Valider comme doré
                     </button>
                     <button
+                      onClick={() => submitWithVerdict(log.id, "VALID")}
+                      className="text-sm bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg font-semibold transition-colors"
+                    >
+                      Valide
+                    </button>
+                    <button
+                      onClick={() => submitWithVerdict(log.id, "PARTIAL")}
+                      className="text-sm bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-lg font-semibold transition-colors"
+                    >
+                      Partiel
+                    </button>
+                    <button
+                      onClick={() => submitWithVerdict(log.id, "INVALID")}
+                      className="text-sm bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-semibold transition-colors"
+                    >
+                      Invalide
+                    </button>
+                    <button
                       onClick={() => setAnnotating(null)}
-                      className="text-sm border border-gray-200 hover:bg-gray-50 px-4 py-2 rounded-xl transition-colors text-gray-500"
+                      className="text-sm border border-navy-900/15 hover:bg-grey-050 px-4 py-2 rounded-lg transition-colors text-grey-700"
                     >
                       Annuler
                     </button>

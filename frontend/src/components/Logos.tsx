@@ -1,87 +1,87 @@
-/**
- * Logos using the official provided image assets.
- * Images are served from /public/.
- */
-
 import Image from "next/image";
 
-// ── DGI Logo ───────────────────────────────────────────────────────────────
+// ── Full lockup (DGI + Ministère des Finances, FR/AR) ──────────────────────
 
-export function LogoDGI({ size = 48 }: { size?: number }) {
+export function LogoDgiFull({ className = "", height = 56 }: { className?: string; height?: number }) {
   return (
     <Image
-      src="/OIP-removebg-preview.png"
-      alt="DGI — Direction Générale des Impôts"
-      width={size}
-      height={size}
-
-      style={{ objectFit: "contain" }}
+      src="/dgi-logo-full.png"
+      alt="DGI · Direction Générale des Impôts"
+      width={height * 3}
+      height={height}
+      style={{ height, width: "auto", objectFit: "contain" }}
+      className={className}
+      priority
     />
   );
 }
 
-// ── Ministère des Finances Logo ────────────────────────────────────────────
-
-export function LogoMinistere({ size = 44 }: { size?: number }) {
+export function LogoDgiWhite({ className = "", height = 56 }: { className?: string; height?: number }) {
   return (
     <Image
-      src="/minestre-des-finances.png"
-      alt="Ministère des Finances — Tunisie"
-      width={size}
-      height={size}
-      style={{ objectFit: "contain" }}
+      src="/dgi-logo-white.png"
+      alt="DGI · Direction Générale des Impôts"
+      width={height * 3}
+      height={height}
+      style={{ height, width: height * 3, objectFit: "contain", objectPosition: "left center" }}
+      className={className}
     />
   );
 }
 
-// ── CIMF Logo (transparent) ────────────────────────────────────────────────
-
-export function LogoCIMF({ size = 44 }: { size?: number }) {
+export function LogoDgiCifd({ className = "", height = 56 }: { className?: string; height?: number }) {
   return (
     <Image
-      src="/logoCIMF_transparent.png"
-      alt="CIMF"
-      width={size}
-      height={size}
-      style={{ objectFit: "contain" }}
+      src="/dgi-logo-cifd.png"
+      alt="DGI · CIFD — Centre d'Information Fiscale à Distance"
+      width={height * 3}
+      height={height}
+      style={{ height, width: "auto", objectFit: "contain" }}
+      className={className}
     />
   );
 }
 
-// ── République de Tunisie (kept as SVG fallback) ───────────────────────────
+// ── Column-only marks (avatar / watermark workhorse) ───────────────────────
 
-export function LogoRepublique({ size = 40 }: { size?: number }) {
+export function ColumnWhite({ className = "", size = 40 }: { className?: string; size?: number }) {
   return (
-    <svg
+    <Image
+      src="/dgi-column-white.png"
+      alt=""
       width={size}
       height={size}
-      viewBox="0 0 100 100"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-label="République Tunisienne"
-    >
-      <circle cx="50" cy="50" r="48" fill="white" stroke="#E70013" strokeWidth="5" />
-      <circle cx="50" cy="50" r="34" fill="#E70013" />
-      <circle cx="50" cy="50" r="18" fill="white" />
-      <circle cx="55" cy="50" r="14" fill="#E70013" />
-      <polygon
-        points="65,50 67,55.8 73,55.8 68.5,59.3 70.4,65 65,61.5 59.6,65 61.5,59.3 57,55.8 63,55.8"
-        fill="white"
-        transform="translate(0,-8)"
-      />
-    </svg>
+      style={{ width: size, height: size, objectFit: "contain" }}
+      className={className}
+      aria-hidden
+    />
   );
 }
 
-// ── App wordmark ───────────────────────────────────────────────────────────
-
-export function LogoWordmark({ className = "" }: { className?: string }) {
+export function ColumnNavy({ className = "", size = 40 }: { className?: string; size?: number }) {
   return (
-    <div className={`flex items-center gap-2 ${className}`}>
-      <Image src="/dgi.jpg" alt="DGI" width={28} height={28} style={{ objectFit: "contain" }} />
-      <span style={{ fontFamily: "Georgia, serif", color: "#93afd4", fontSize: 11, letterSpacing: "0.03em" }}>
-        Assistant Fiscal DGI
-      </span>
-    </div>
+    <Image
+      src="/dgi-column-navy.png"
+      alt=""
+      width={size}
+      height={size}
+      style={{ width: size, height: size, objectFit: "contain" }}
+      className={className}
+      aria-hidden
+    />
+  );
+}
+
+export function ColumnGold({ className = "", size = 40 }: { className?: string; size?: number }) {
+  return (
+    <Image
+      src="/dgi-column-gold.png"
+      alt=""
+      width={size}
+      height={size}
+      style={{ width: size, height: size, objectFit: "contain" }}
+      className={className}
+      aria-hidden
+    />
   );
 }
