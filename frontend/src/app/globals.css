@@ -62,17 +62,17 @@
 
 .dgi-watermark {
   position: absolute;
-  right: -10%;
-  bottom: -12%;
-  width: 85%;
-  max-width: 1000px;
+  right: 4%;
+  bottom: -6%;
+  width: 60%;
+  max-width: 720px;
   opacity: 0.14;
   pointer-events: none;
   user-select: none;
 }
 [dir="rtl"] .dgi-watermark {
   right: auto;
-  left: -10%;
+  left: 4%;
   transform: scaleX(-1);
 }
 
