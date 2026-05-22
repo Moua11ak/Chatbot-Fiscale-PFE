@@ -33,6 +33,7 @@ export default function LandingPage() {
       <Hero    lang={lang} onAsk={() => setStage("name")} />
       <HowItWorks lang={lang} />
       <Audience   lang={lang} onAsk={() => setStage("name")} />
+      <Disclaimer lang={lang} />
       <Footer  lang={lang} />
 
       {stage === "name" && (
@@ -143,6 +144,29 @@ function Hero({ lang, onAsk }: { lang: Lang; onAsk: () => void }) {
         </div>
       </div>
     </section>
+  );
+}
+
+// ── Disclaimer ─────────────────────────────────────────────────────────────
+
+function Disclaimer({ lang }: { lang: Lang }) {
+  const isAr = lang === "ar";
+  return (
+    <div className="border-t border-navy-900/10 py-5">
+      <div className="max-w-[1100px] mx-auto px-8">
+        <p className={clsx(
+          "text-[12.5px] leading-[1.6] text-grey-500 text-center italic m-0",
+          isAr && "font-arabic leading-[1.75] not-italic"
+        )} dir="auto">
+          <span className="font-semibold not-italic text-grey-700">
+            {isAr ? "للاسترشاد فقط · " : "À titre indicatif · "}
+          </span>
+          {isAr
+            ? "يقدم هذا المساعد معلومات عامة لا تحل محل رأي خبير جبائي من مركز الإعلام الجبائي عن بعد."
+            : "Cet assistant fournit des informations générales et ne remplace pas l'avis d'un expert fiscal de la CIFD."}
+        </p>
+      </div>
+    </div>
   );
 }
 
