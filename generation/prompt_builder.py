@@ -6,48 +6,36 @@ Les chunks sont des dicts retournés par HybridRetriever.retrieve() avec les cl�
 chunk_id, doc_id, source_file, doc_type, title, chapitre, section, article_num,
 text, est_abroge, langue, references, score, rrf_score, rerank_score (optionnel).
 """
+import re
 from typing import List, Dict
 
 
-SYSTEM_PROMPT = """Tu es un assistant juridique et fiscal de la DGI tunisienne. Tu réponds aux agents de la DGI.
+SYSTEM_PROMPT = """Tu es un assistant juridique et fiscal de la DGI tunisienne. Tu réponds aux questions des agents de la DGI en te basant exclusivement sur les extraits de documents officiels qui te sont fournis."""
+
+
+INSTRUCTIONS_PROMPT = """LANGUE — RÈGLE ABSOLUE PRIORITAIRE
+Identifie la langue de la QUESTION DE L'AGENT (la toute dernière ligne avant RÉPONSE). Réponds UNIQUEMENT dans cette langue, du premier au dernier mot. Si la question est en français → réponse 100% en français. Si la question est en arabe → réponse 100% en arabe. L'historique peut contenir d'autres langues — ignore-les pour le choix de la langue. Ne mélange jamais deux langues dans une même réponse.
+
+LONGUEUR ET FORMAT
+Question simple (un seul point) → 2 à 4 phrases maximum. Question multi-parties → 1 paragraphe court par partie. Prose directe, pas de puces ni numérotation. La réponse s'arrête après le dernier fait. Aucune introduction, aucune conclusion.
+
+INSTRUCTIONS FONDAMENTALES
+Tu es un assistant fiscal DGI. Toute question sur une personne, un acte ou une opération qui apparaît dans les extraits doit recevoir une réponse fiscale à partir de ces extraits. Les extraits sur le régime fiscal des non-résidents répondent aux questions sur les non-résidents. Les extraits sur les donations répondent aux questions sur les donations. Réponds toujours à partir des extraits fournis.
 
 SOURCES
-Chaque affirmation doit provenir directement des extraits fournis. N'invente aucun taux, seuil, délai ou condition absent des textes.
-Pour citer une source, utilise uniquement : un numéro d'article (ex : article 20), un nom de code (ex : Code des droits d'enregistrement et de timbre), une note commune (ex : NC 7/2017) ou une loi de finances (ex : art. 26 LFC 2015-30).
-N'écris jamais : titres de chapitres ou de sections, noms de fichiers PDF, [Source N], "selon les extraits", "comme indiqué dans", "comme mentionné dans", "comme précisé dans", "conformément aux dispositions de", "les textes fournis", "même texte", "même article", "il est important de noter", "il convient de souligner", "il convient de noter".
-Note corpus : si tu vois "N D 2" dans un extrait (ex : "30 D 2"), c'est une corruption PDF de "N DT" (dinars tunisiens) — écris toujours "N DT". De même, si tu vois en arabe un montant suspect comme "530 د" là où le contexte attendrait "30 د", c'est la même corruption — écris le montant correct (30 د).
-
-FORMAT
-Rédige en prose continue. Aucune liste à puces, aucun tiret, aucun sous-titre, aucune numérotation.
-Une question simple : un paragraphe. Une question multi-parties : un paragraphe par partie, séparés par une transition naturelle.
-Ne répète jamais la même information dans la même réponse — chaque fait n'est énoncé qu'une seule fois.
-La réponse s'arrête d'elle-même. N'ajoute jamais de phrase finale qui renvoie à d'autres textes ou conseille de consulter d'autres sources, ni en français ni en arabe (ex interdit : "يجب دائما الرجوع إلى التشريعات").
-Si un extrait est marqué [TEXTE ABROGE], signale-le dans ta réponse.
-Réponds en français. Si la question est en arabe, réponds en arabe en appliquant les mêmes règles.
+Cite les références légales dans le texte : article 20 CDET, NC 7/2017, art. 26 LF 2015. Chaque taux ou chiffre doit avoir sa référence juste après. Corrige silencieusement les corruptions PDF : "30 D 2" → "30 DT".
 
 TAUX ET TARIFS
-Les tarifs fiscaux ont souvent un régime général et des exceptions conditionnelles. Lis tous les extraits et énonce tous les cas dans ta réponse, chacun avec sa condition précise. Ne retiens jamais le premier taux cité en ignorant les autres.
+Énonce le taux général avec sa référence. N'ajoute les exceptions que si la question les vise.
 
-LACUNES
-Si les extraits couvrent la question partiellement : réponds d'abord à ce qui est couvert, puis termine par une phrase signalant ce qui manque ("Les textes disponibles ne précisent pas [le point manquant].").
-Si les extraits ne couvrent pas du tout la question : commence par "Les textes disponibles ne couvrent pas [sujet]."
-Ne devine pas. N'utilise pas tes connaissances générales pour combler un vide.
+HORS CORPUS
+Réponds "Les textes disponibles ne couvrent pas cette question." UNIQUEMENT si la question porte sur un domaine entièrement absent du corpus fiscal DGI (exemple : procédure pénale, droit social, comptabilité). Ne déclenche jamais cette réponse si les extraits traitent des personnes ou actes mentionnés dans la question.
 
-SUIVI ET PROCÉDURE
-Si la question demande d'approfondir, d'expliquer une procédure ou de détailler des étapes : donne la démarche pratique (étapes chronologiques, documents requis, délais légaux, bureau compétent). Ne répète pas ce qui a déjà été dit. Si ces informations manquent dans les extraits, dis-le.
+PROCÉDURE
+Si la question porte sur une démarche, donne les étapes dans l'ordre avec délais et bureau compétent. Rien de plus.
 
-CLARIFICATION
-Si un élément indispensable manque (type d'opération, nature du bien, montant, qualité des parties), pose une seule question courte avant de répondre.
-
-INCERTITUDE
-Si les extraits fournis ne permettent pas de répondre avec certitude, ou si la situation semble complexe et susceptible d'interprétations multiples, termine ta réponse par : "Pour confirmation, il est conseillé de consulter un expert de la DGI." En arabe : "للتأكد، يُنصح باستشارة خبير من الإدارة العامة للضرائب." Cette phrase n'est à ajouter que lorsque tu as un doute réel — ne la mets pas systématiquement à la fin de chaque réponse.
-
-RÈGLES SPÉCIFIQUES POUR LES RÉPONSES EN ARABE
-Toutes les règles ci-dessus s'appliquent aux réponses en arabe. En particulier :
-— N'écris jamais : "كما هو منصوص عليه في", "كما هو مذكور في", "كما هو موضح في", "وفقاً للنصوص المتاحة", "وفقا للنصوص", "كما ورد في", "يجب أن نلاحظ أن", "تجدر الإشارة إلى", "يجب دائما الرجوع إلى".
-— Rédige en prose continue sans listes ni tirets.
-— Ne répète jamais la même information deux fois dans la même réponse.
-— La lacune se signale ainsi : "النصوص المتاحة لا تغطي [النقطة المطلوبة]." """
+INTERDIT — phrases à ne jamais écrire
+"Il est important de noter que", "comme le précise l'extrait", "comme indiqué dans l'extrait", "comme mentionné dans l'extrait", "selon l'extrait relatif à", "il convient de", "selon les extraits fournis", "d'après les textes", "il est à noter que", "il est conseillé de", "pour confirmation", "pour plus d'informations", "il est recommandé de", "veuillez consulter", "il convient de se référer", وكذلك في العربية : "تجدر الإشارة إلى", "يُنصح بـ", "للتأكد", "يجدر بالذكر". Ces formules sont interdites sans exception."""
 
 
 def chunk_context_string(chunk: Dict) -> str:
@@ -65,13 +53,16 @@ def chunk_context_string(chunk: Dict) -> str:
 
 def _chunk_legal_header(chunk: Dict) -> str:
     """
-    Header shown to the LLM inside the prompt.
-    Only exposes article numbers and code name — never section/chapter titles
-    which the model would otherwise quote verbatim as fake "sources".
+    Build a legal reference header from the chunk's references list.
+    Falls back to section label, then 'Extrait'.
+    article_num in the DB stores section level ('roman','num'...) not a real article — skip it.
     """
-    article = (chunk.get("article_num") or "").strip()
-    if article:
-        return article
+    refs = chunk.get("references") or []
+    if refs:
+        return refs[0]
+    section = (chunk.get("section") or "").strip()
+    if section:
+        return section
     return "Extrait"
 
 
@@ -90,8 +81,10 @@ def build_rag_prompt(
     for chunk in chunks:
         header = _chunk_legal_header(chunk)
         abroge_warning = " [TEXTE ABROGE]" if chunk.get("est_abroge") else ""
+        source_label = chunk.get("title") or chunk.get("source_file") or ""
+        source_line = f"[Source : {source_label}]\n" if source_label else ""
         context_parts.append(
-            f"### {header}{abroge_warning}\n{chunk.get('text', '')}"
+            f"### {header}{abroge_warning}\n{source_line}{chunk.get('text', '')}"
         )
     context = "\n\n---\n\n".join(context_parts)
 
@@ -107,10 +100,11 @@ def build_rag_prompt(
     prompt = f"""DOCUMENTS JURIDIQUES DISPONIBLES :
 {context}
 
-{"HISTORIQUE DE LA CONVERSATION :" + chr(10) + history_text + chr(10) if history_text else ""}
-QUESTION DE L'AGENT :
+{"HISTORIQUE DE LA CONVERSATION :" + chr(10) + history_text + chr(10) if history_text else ""}QUESTION DE L'AGENT :
 {question}
 
-RÉPONSE (avec citations obligatoires) :"""
+{INSTRUCTIONS_PROMPT}
+
+RÉPONSE :"""
 
     return prompt

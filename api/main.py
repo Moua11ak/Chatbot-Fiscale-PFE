@@ -159,13 +159,13 @@ def chat(request: ChatRequest):
         top_n=request.top_n,
     )
 
-    # If reformulation was used but all scores are very low, retry with the original question
+    # If reformulation drifted off-topic, the reranker scores will be low — fall back to original
     if history and retrieval_query != request.question and chunks:
         max_score = max(
             c.get("rerank_score") or c.get("rrf_score") or c.get("score") or 0
             for c in chunks
         )
-        if max_score < 0.25:
+        if max_score < 0.70:
             logger.debug(f"Scores faibles après reformulation ({max_score:.3f}) — retry avec question originale")
             chunks = _retriever.retrieve(
                 query=request.question,
@@ -284,13 +284,13 @@ async def chat_stream(request: ChatRequest):
             )
         )
 
-        # low-score fallback
+        # low-score fallback — reranker scores are 0-1, 0.25 was never triggered
         if history and retrieval_query != request.question and chunks:
             max_score = max(
                 c.get("rerank_score") or c.get("rrf_score") or c.get("score") or 0
                 for c in chunks
             )
-            if max_score < 0.25:
+            if max_score < 0.70:
                 chunks = await asyncio.to_thread(
                     lambda: _retriever.retrieve(
                         query=request.question,
