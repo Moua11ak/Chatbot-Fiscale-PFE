@@ -869,28 +869,15 @@ function ConfirmDialog({
 // ── Thinking state ─────────────────────────────────────────────────────────
 
 function ThinkingState({ status, lang }: { status: string; lang: Lang }) {
+  const label = status
+    ? status
+    : lang === "ar"
+    ? "جارٍ التحليل…"
+    : "Réflexion en cours…";
   return (
-    <div className="flex items-center gap-3 py-1">
-      <div className="flex gap-1.5 items-center">
-        {[0, 1, 2].map((i) => (
-          <span
-            key={i}
-            className="w-2 h-2 rounded-full bg-navy-300 animate-bounce"
-            style={{ animationDelay: `${i * 0.15}s` }}
-          />
-        ))}
-      </div>
-      {status && (
-        <span className="text-[12px] text-grey-500 animate-pulse">
-          {status}
-        </span>
-      )}
-      {!status && (
-        <span className="text-[12px] text-grey-500 animate-pulse">
-          {lang === "ar" ? "أبحث في النصوص الرسمية…" : "Recherche dans les textes officiels…"}
-        </span>
-      )}
-    </div>
+    <span className="text-[13px] text-grey-400 italic animate-pulse">
+      {label}
+    </span>
   );
 }
 
@@ -933,8 +920,8 @@ function Composer({
       </div>
       <p className="text-center text-[11px] text-white/55 mt-2.5 leading-relaxed">
         {isAr
-          ? "اضغط على Enter للإرسال · المحادثات لا تُحفظ بشكل دائم"
-          : "Entrée pour envoyer · les conversations ne sont pas conservées"}
+          ? "هذه الأداة تجريبية — تحقق دائماً من الإجابات مع خبير في المركز الدولي للصواب الجبائي (CIFD)"
+          : "Outil expérimental — vérifiez toujours les réponses avec un expert de la CIFD"}
       </p>
     </div>
   );

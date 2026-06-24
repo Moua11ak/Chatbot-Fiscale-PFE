@@ -178,6 +178,10 @@ def _is_elaboration_request(question: str) -> bool:
     return False
 
 
+def _is_arabic(text: str) -> bool:
+    return any("؀" <= c <= "ۿ" for c in text)
+
+
 def reformulate_query(question: str, history: list) -> str:
     """
     Rewrites a follow-up question into a standalone search query using conversation history.
@@ -186,14 +190,19 @@ def reformulate_query(question: str, history: list) -> str:
     if not history:
         return question
 
+    # Skip reformulation when the current question and the last user exchange are in different languages.
+    # Cross-language reformulation causes topic contamination (e.g. Arabic context bleeds into French answers).
+    last_user_msg = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
+    if last_user_msg and (_is_arabic(question) != _is_arabic(last_user_msg)):
+        return question
+
     history_text = "\n".join(
         f"{'Utilisateur' if m['role'] == 'user' else 'Assistant'}: {m['content'][:250]}"
         for m in history[-4:]
     )
-    is_arabic = any("؀" <= c <= "ۿ" for c in question)
     lang_instruction = (
         "IMPORTANT : la requête reformulée doit être en arabe car la question de suivi est en arabe."
-        if is_arabic else
+        if _is_arabic(question) else
         "IMPORTANT : la requête reformulée doit être en français car la question de suivi est en français."
     )
 
@@ -210,12 +219,14 @@ def reformulate_query(question: str, history: list) -> str:
 
     prompt = (
         f"Historique de conversation :\n{history_text}\n\n"
-        f"Question de suivi : {question}\n\n"
+        f"Question : {question}\n\n"
         f"{elaboration_hint}"
-        f"Réécris cette question comme une requête de recherche autonome et complète, "
-        f"en intégrant le contexte nécessaire issu de l'historique.\n"
+        f"TÂCHE : Détecte si la question contient une référence implicite (pronom, démonstratif, ellipse — "
+        f"ex: 'ce régime', 'ces conditions', 'il', 'ça', 'dans ce cas') qui NE PEUT PAS être comprise sans l'historique.\n"
+        f"— Si OUI : réécris la question en résolvant UNIQUEMENT cette référence. N'ajoute aucun autre contexte.\n"
+        f"— Si NON (question autonome sur un nouveau sujet) : retourne la question EXACTEMENT telle quelle, mot pour mot.\n"
         f"{lang_instruction}\n"
-        f"Réponds UNIQUEMENT avec la requête reformulée, sans explication."
+        f"Réponds UNIQUEMENT avec la question finale, sans explication, sans guillemets."
     )
 
     try:

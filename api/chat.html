@@ -112,11 +112,33 @@
   .chunk-ctx { color: #8b949e; font-size: 0.75rem; margin-bottom: 4px; }
   .chunk-text { color: #c9d1d9; line-height: 1.5; }
 
-  /* ── Input area ── */
-  #input-bar {
-    padding: 16px 24px;
+  /* ── Modifier chips ── */
+  #modifier-bar {
+    padding: 8px 24px 0;
     background: #161b22;
     border-top: 1px solid #30363d;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .chip {
+    background: #21262d;
+    border: 1px solid #30363d;
+    border-radius: 20px;
+    padding: 3px 11px;
+    font-size: 0.75rem;
+    color: #8b949e;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .chip:hover { background: #30363d; color: #e0e0e0; border-color: #58a6ff; }
+
+  /* ── Input area ── */
+  #input-bar {
+    padding: 10px 24px 16px;
+    background: #161b22;
     display: flex;
     gap: 10px;
     align-items: flex-end;
@@ -229,8 +251,15 @@
         <div class="bubble">Bonjour. Je suis l'assistant fiscal DGI. Posez votre question sur la réglementation tunisienne (droits d'enregistrement, TVA, IRPP, IS...).</div>
       </div>
     </div>
+    <div id="modifier-bar">
+      <span class="chip" onclick="appendModifier('avec les références légales précises')">+ références légales</span>
+      <span class="chip" onclick="appendModifier('en détaillant la procédure étape par étape, les documents requis et les délais légaux')">+ procédure détaillée</span>
+      <span class="chip" onclick="appendModifier('en précisant toutes les exceptions et conditions particulières')">+ exceptions</span>
+      <span class="chip" onclick="appendModifier('en comparant les deux régimes')">+ comparaison</span>
+      <span class="chip" onclick="appendModifier('أجب باللغة العربية')">+ عربي</span>
+    </div>
     <div id="input-bar">
-      <textarea id="question" placeholder="Posez votre question..." rows="1"></textarea>
+      <textarea id="question" placeholder="Posez votre question... (utilisez les modificateurs ci-dessus pour des réponses plus précises)" rows="1"></textarea>
       <button id="send-btn" onclick="sendQuestion()">Envoyer</button>
     </div>
   </div>
@@ -460,6 +489,17 @@ function exportRAGAS() {
   a.href = URL.createObjectURL(blob);
   a.download = `ragas_eval_${new Date().toISOString().slice(0,10)}.json`;
   a.click();
+}
+
+// ── Modifier chips ────────────────────────────────────────────────────────────
+
+function appendModifier(text) {
+  const qEl = document.getElementById('question');
+  const current = qEl.value.trimEnd();
+  qEl.value = current ? current + ', ' + text : text;
+  qEl.style.height = 'auto';
+  qEl.style.height = Math.min(qEl.scrollHeight, 140) + 'px';
+  qEl.focus();
 }
 
 // ── Textarea auto-resize + Enter to send ─────────────────────────────────────

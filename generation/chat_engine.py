@@ -60,3 +60,5 @@ class ChatEngine:
         """Réinitialise l'historique de conversation (nouvelle session)."""
         self.conversation_history = []
         logger.info("Session réinitialisée")
+
+
