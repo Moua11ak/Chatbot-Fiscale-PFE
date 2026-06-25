@@ -176,7 +176,7 @@ def chat(request: ChatRequest):
     latency_retrieval = (time.perf_counter() - t0) * 1000
 
     t1 = time.perf_counter()
-    prompt = build_rag_prompt(request.question, chunks, history)
+    prompt = build_rag_prompt(request.question, chunks, conversation_history=None)
     answer = get_llm_response(prompt, system_prompt=SYSTEM_PROMPT)
     latency_generation = (time.perf_counter() - t1) * 1000
 
@@ -319,7 +319,7 @@ async def chat_stream(request: ChatRequest):
         # 3 — generation (streaming tokens)
         yield _sse({"type": "data-status", "data": {"text": "Génération de la réponse..."}, "transient": True})
         t1 = time.perf_counter()
-        prompt = build_rag_prompt(request.question, chunks, history)
+        prompt = build_rag_prompt(request.question, chunks, conversation_history=None)
 
         full_answer = ""
         yield _sse({"type": "text-start", "id": text_id})
@@ -475,6 +475,34 @@ async def ingest(
     logger.info(f"Ingestion planifiée en arrière-plan : {file.filename} [{langue}]")
 
     return {"filename": file.filename, "langue": langue, "status": "processing"}
+
+
+@app.delete("/api/documents/{source_file:path}")
+def delete_document_endpoint(source_file: str):
+    """
+    Supprime un document du corpus :
+      1. Chunks supprimés de PostgreSQL (l'index HNSW se met à jour automatiquement)
+      2. Entrée retirée du manifeste processed_files.json
+      3. Index BM25 reconstruit en mémoire
+    """
+    from ingestion.embedder import delete_document as db_delete_document
+    from ingestion.ingest_fiche import load_manifest, save_manifest
+
+    n_deleted = db_delete_document(source_file)
+    if n_deleted == 0:
+        raise HTTPException(status_code=404, detail=f"Document '{source_file}' introuvable en base")
+
+    manifest = load_manifest()
+    keys_to_remove = [k for k in manifest if k.split("/")[-1] == source_file]
+    for k in keys_to_remove:
+        del manifest[k]
+    save_manifest(manifest)
+
+    if _retriever:
+        _retriever.refresh_bm25()
+
+    logger.info(f"Document supprimé : {source_file} ({n_deleted} chunks, manifeste mis à jour, BM25 reconstruit)")
+    return {"deleted": source_file, "n_chunks_removed": n_deleted}
 
 
 @app.get("/api/export/ragas")

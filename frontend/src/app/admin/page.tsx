@@ -3,10 +3,10 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Upload, FileText, RefreshCw, CheckCircle, AlertCircle, Clock,
-  Database, BookOpen, Star, ArrowLeft,
+  Database, BookOpen, Star, ArrowLeft, Trash2,
 } from "lucide-react";
 import clsx from "clsx";
-import { getStats, getLogs, annotateLog, exportRAGAS } from "@/lib/api";
+import { getStats, getLogs, annotateLog, exportRAGAS, deleteDocument } from "@/lib/api";
 import type { LogEntry, StatsResponse } from "@/lib/api";
 import { LogoDgiFull } from "@/components/Logos";
 
@@ -158,6 +158,8 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
   const [uploadMessage, setUploadMessage] = useState("");
   const [dragOver, setDragOver]           = useState(false);
   const [lang, setLang]                   = useState<"fr" | "ar" | "others">("fr");
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [deleting, setDeleting]           = useState(false);
 
   const baselineRef  = useRef(0);
   const pollRef      = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -182,6 +184,22 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
   }
 
   useEffect(() => () => stopPolling(), []);
+
+  async function handleDelete(sourceFile: string) {
+    setDeleting(true);
+    try {
+      const result = await deleteDocument(sourceFile);
+      setConfirmDelete(null);
+      setUploadStatus("success");
+      setUploadMessage(`${sourceFile} supprimé — ${result.n_chunks_removed} chunks retirés, index BM25 reconstruit.`);
+      onRefreshStats();
+    } catch (err: unknown) {
+      setConfirmDelete(null);
+      setUploadStatus("error");
+      setUploadMessage(`Échec suppression : ${err instanceof Error ? err.message : "Erreur inconnue"}`);
+    }
+    setDeleting(false);
+  }
 
   async function handleUpload(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -312,7 +330,7 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
             {Object.entries(stats.by_source_file).sort((a, b) => b[1] - a[1]).map(([file, count]) => {
               const isAr = /[؀-ۿ]/.test(file);
               return (
-                <div key={file} className="flex items-center justify-between px-6 py-3.5 hover:bg-grey-050 transition-colors">
+                <div key={file} className="flex items-center justify-between px-6 py-3.5 hover:bg-grey-050 transition-colors group">
                   <div className="flex items-center gap-3 min-w-0">
                     <FileText size={14} className="text-grey-400 flex-shrink-0" strokeWidth={1.6} />
                     <span
@@ -328,6 +346,13 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
                       <CheckCircle size={9} />
                       Indexé
                     </span>
+                    <button
+                      onClick={() => setConfirmDelete(file)}
+                      title="Supprimer ce document"
+                      className="opacity-0 group-hover:opacity-100 transition-opacity w-7 h-7 rounded-md flex items-center justify-center text-grey-400 hover:text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 size={13} strokeWidth={1.8} />
+                    </button>
                   </div>
                 </div>
               );
@@ -335,6 +360,49 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
           </div>
         )}
       </div>
+
+      {confirmDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center px-4"
+          style={{ background: "rgba(31,46,84,0.55)", backdropFilter: "blur(6px)" }}
+          onClick={() => !deleting && setConfirmDelete(null)}
+        >
+          <div
+            className="w-full max-w-[420px] bg-white rounded-2xl shadow-4 p-7 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center flex-shrink-0">
+                <Trash2 size={18} className="text-red-600" />
+              </div>
+              <div>
+                <p className="text-[15px] font-bold text-navy-900">Supprimer le document</p>
+                <p className="text-[12px] text-grey-500 mt-0.5">Cette action est irréversible.</p>
+              </div>
+            </div>
+            <p className="text-[13px] text-grey-700 leading-relaxed">
+              Tous les chunks de <span className="font-semibold text-navy-900">« {confirmDelete.replace(".pdf", "")} »</span> seront supprimés de la base vectorielle et l&apos;index BM25 sera reconstruit.
+            </p>
+            <div className="flex gap-2 justify-end pt-1">
+              <button
+                onClick={() => setConfirmDelete(null)}
+                disabled={deleting}
+                className="text-[13px] font-semibold text-grey-700 hover:text-navy-800 px-4 py-2.5 rounded-lg hover:bg-grey-100 transition-colors disabled:opacity-50"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={() => handleDelete(confirmDelete)}
+                disabled={deleting}
+                className="inline-flex items-center gap-2 text-[13px] font-semibold text-white bg-red-600 hover:bg-red-700 px-4 py-2.5 rounded-lg transition-colors disabled:opacity-50"
+              >
+                {deleting ? <RefreshCw size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                {deleting ? "Suppression…" : "Supprimer définitivement"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

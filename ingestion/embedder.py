@@ -395,3 +395,16 @@ def mark_abroge(source_file: str) -> int:
     conn.close()
     logger.info(f"Abrogé : {source_file} ({count} chunks)")
     return count
+
+
+def delete_document(source_file: str) -> int:
+    """Supprime définitivement tous les chunks d'un document depuis PostgreSQL."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM chunks WHERE source_file = %s", (source_file,))
+    count = cur.rowcount
+    conn.commit()
+    cur.close()
+    conn.close()
+    logger.info(f"Supprimé : {source_file} ({count} chunks)")
+    return count

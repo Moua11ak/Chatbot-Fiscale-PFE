@@ -114,3 +114,14 @@ export async function exportRAGAS(goldenOnly = true): Promise<unknown> {
   if (!res.ok) throw new Error("Export échoué");
   return res.json();
 }
+
+export async function deleteDocument(sourceFile: string): Promise<{ deleted: string; n_chunks_removed: number }> {
+  const res = await fetch(`${API_BASE}/documents/${encodeURIComponent(sourceFile)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Erreur ${res.status}`);
+  }
+  return res.json();
+}
