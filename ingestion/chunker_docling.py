@@ -151,6 +151,7 @@ def chunk_with_docling(
             ),
             references=_extract_refs(content, langue),
             langue=langue,
+            theme=doc_metadata.get("theme", ""),
         ))
 
     HEADER_RE = re.compile(r'^(#{1,6})\s+(.+)')

@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from retrieval.hybrid_retriever import HybridRetriever
 from generation.prompt_builder import build_rag_prompt, chunk_context_string, SYSTEM_PROMPT
 from generation.llm_client import get_llm_response, reformulate_query, get_llm_response_stream
-from ingestion.embedder import test_connection, get_stats, embed_chunks, upsert_chunks
+from ingestion.embedder import init_db, test_connection, get_stats, embed_chunks, upsert_chunks
 from config.settings import (
     LLM_PROVIDER, LLM_MODEL,
     DATA_RAW_FR_DIR, DATA_RAW_AR_DIR, DATA_RAW_OTHERS_DIR,
@@ -51,9 +51,10 @@ _retriever: HybridRetriever = None
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global _retriever
-    logger.info("Demarrage API — chargement HybridRetriever...")
-    _retriever = HybridRetriever()
+    logger.info("Demarrage API — migration DB + chargement HybridRetriever...")
+    init_db()   # applique ALTER TABLE ADD COLUMN theme si absent
     init_table()
+    _retriever = HybridRetriever()
     logger.success(
         f"API prete  |  corpus={_retriever.bm25.corpus_size} chunks  "
         f"|  reranker={'on' if _retriever.reranker else 'off'}"
@@ -157,6 +158,7 @@ def chat(request: ChatRequest):
         query=retrieval_query,
         top_k=request.top_k,
         top_n=request.top_n,
+        theme=request.theme,
     )
 
     # If reformulation drifted off-topic, the reranker scores will be low — fall back to original
@@ -171,6 +173,7 @@ def chat(request: ChatRequest):
                 query=request.question,
                 top_k=request.top_k,
                 top_n=request.top_n,
+                theme=request.theme,
             )
 
     latency_retrieval = (time.perf_counter() - t0) * 1000
@@ -276,11 +279,13 @@ async def chat_stream(request: ChatRequest):
         # 2 — retrieval
         yield _sse({"type": "data-status", "data": {"text": "Recherche dans le corpus DGI..."}, "transient": True})
         t0 = time.perf_counter()
+        _req_theme = request.theme
         chunks = await asyncio.to_thread(
             lambda: _retriever.retrieve(
                 query=retrieval_query,
                 top_k=request.top_k,
                 top_n=request.top_n,
+                theme=_req_theme,
             )
         )
 
@@ -291,11 +296,13 @@ async def chat_stream(request: ChatRequest):
                 for c in chunks
             )
             if max_score < 0.70:
+                _orig_q = request.question
                 chunks = await asyncio.to_thread(
                     lambda: _retriever.retrieve(
-                        query=request.question,
+                        query=_orig_q,
                         top_k=request.top_k,
                         top_n=request.top_n,
+                        theme=_req_theme,
                     )
                 )
         latency_retrieval = (time.perf_counter() - t0) * 1000

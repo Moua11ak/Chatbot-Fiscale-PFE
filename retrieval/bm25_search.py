@@ -50,7 +50,7 @@ class BM25Search:
         sql = """
             SELECT chunk_id, doc_id, source_file, doc_type, title,
                    chapitre, section, article_num, text, est_abroge,
-                   langue, legal_references AS references
+                   langue, theme, legal_references AS references
             FROM chunks
         """
         params: List = []
@@ -97,6 +97,7 @@ class BM25Search:
         query: str,
         top_k: int = TOP_K_RETRIEVAL,
         exclude_abroge: bool = False,
+        theme: Optional[str] = None,
     ) -> List[Dict]:
         """
         Recherche BM25 sur le corpus.
@@ -105,6 +106,7 @@ class BM25Search:
             query:          Requête en langage naturel.
             top_k:          Nombre maximum de résultats à retourner.
             exclude_abroge: Si True, ignore les chunks marqués comme abrogés.
+            theme:          Si fourni, filtre les résultats par thème.
 
         Returns:
             Liste de dicts (chunk_id, text, score, métadonnées) triée par score décroissant.
@@ -125,6 +127,8 @@ class BM25Search:
                 break
             chunk = self._chunks[int(idx)]
             if exclude_abroge and chunk.get("est_abroge"):
+                continue
+            if theme and chunk.get("theme", "") != theme:
                 continue
             results.append({**chunk, "score": float(scores[idx])})
 

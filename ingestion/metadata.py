@@ -56,6 +56,9 @@ class ChunkMetadata:
     # ── Langue ─────────────────────────────────
     langue: str = "fr"                               # fr | ar
 
+    # ── Thème (domaine) ─────────────────────────
+    theme: str = ""                                  # ex: 'enregistrement', 'impot_societes'
+
     def to_dict(self) -> dict:
         return asdict(self)
 

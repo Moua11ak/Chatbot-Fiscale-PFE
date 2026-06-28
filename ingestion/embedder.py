@@ -151,6 +151,9 @@ def init_db():
             -- Langue du document
             langue           TEXT NOT NULL DEFAULT 'fr',
 
+            -- Thème / domaine (ex: enregistrement, impot_societes)
+            theme            TEXT DEFAULT '',
+
             -- Références légales (tableau pour GraphRAG)
             legal_references TEXT[] DEFAULT ARRAY[]::TEXT[],
 
@@ -192,11 +195,15 @@ def init_db():
         WITH (m = 16, ef_construction = 64);
     """)
 
+    # Migration non-destructive — ajoute la colonne theme si elle n'existe pas encore
+    cur.execute("ALTER TABLE chunks ADD COLUMN IF NOT EXISTS theme TEXT DEFAULT '';")
+
     # Index B-tree pour filtres fréquents
     cur.execute("CREATE INDEX IF NOT EXISTS idx_source_file ON chunks (source_file);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_doc_type ON chunks (doc_type);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_est_abroge ON chunks (est_abroge);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_langue ON chunks (langue);")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_theme ON chunks (theme);")
 
     # Index GIN pour recherche dans tableau legal_references[]
     cur.execute("CREATE INDEX IF NOT EXISTS idx_legal_references ON chunks USING GIN (legal_references);")
@@ -229,13 +236,13 @@ def upsert_chunks(chunks: List[ChunkMetadata],
             source_file, doc_type, title,
             chapitre, section, article_num,
             date_publication, est_abroge,
-            legal_references, langue, updated_at
+            legal_references, langue, theme, updated_at
         ) VALUES (
             %s, %s, %s, %s::vector,
             %s, %s, %s,
             %s, %s, %s,
             %s, %s,
-            %s, %s, NOW()
+            %s, %s, %s, NOW()
         )
         ON CONFLICT (chunk_id) DO UPDATE SET
             text             = EXCLUDED.text,
@@ -245,6 +252,7 @@ def upsert_chunks(chunks: List[ChunkMetadata],
             est_abroge       = EXCLUDED.est_abroge,
             legal_references = EXCLUDED.legal_references,
             langue           = EXCLUDED.langue,
+            theme            = EXCLUDED.theme,
             updated_at       = NOW();
     """
 
@@ -270,6 +278,7 @@ def upsert_chunks(chunks: List[ChunkMetadata],
             chunk.est_abroge,
             chunk.references or [],
             getattr(chunk, "langue", "fr"),
+            getattr(chunk, "theme", ""),
         ))
         count += 1
 

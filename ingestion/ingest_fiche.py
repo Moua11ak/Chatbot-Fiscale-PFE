@@ -76,8 +76,10 @@ def save_manifest(manifest: dict):
 
 def _collect_pdfs() -> list:
     """
-    Collecte tous les PDFs dans data/raw/fr/ et data/raw/ar/.
-    Retourne une liste de (pdf_path, langue).
+    Collecte tous les PDFs dans data/raw/fr/ et data/raw/ar/ (racine + sous-dossiers).
+    Retourne une liste de (pdf_path, langue, theme).
+    Le thème est le nom du sous-dossier immédiat (ex: 'enregistrement').
+    Les PDFs à la racine ont theme=''.
     """
     collected = []
 
@@ -86,10 +88,19 @@ def _collect_pdfs() -> list:
         if not raw_dir.exists():
             logger.warning(f"Dossier inexistant, ignoré : {raw_dir}")
             continue
-        pdfs = sorted(raw_dir.glob("*.pdf"))
-        logger.info(f"{len(pdfs)} PDF(s) dans data/raw/{lang}/")
-        for pdf in pdfs:
-            collected.append((pdf, lang))
+
+        root_pdfs = sorted(raw_dir.glob("*.pdf"))
+        for pdf in root_pdfs:
+            collected.append((pdf, lang, ""))
+
+        theme_pdfs = []
+        for subdir in sorted(p for p in raw_dir.iterdir() if p.is_dir()):
+            for pdf in sorted(subdir.glob("*.pdf")):
+                collected.append((pdf, lang, subdir.name))
+                theme_pdfs.append(pdf)
+
+        total = len(root_pdfs) + len(theme_pdfs)
+        logger.info(f"{total} PDF(s) dans data/raw/{lang}/ ({len(root_pdfs)} racine, {len(theme_pdfs)} sous-dossiers)")
 
     return collected
 
@@ -118,16 +129,19 @@ def run(force: bool = False):
     logger.info(f"{len(all_pdfs)} PDF(s) trouvés au total")
 
     # 4. Filtrer les fichiers déjà traités
-    # Clé manifeste = "fr/nom.pdf" ou "ar/nom.pdf"
+    # Clé manifeste = "fr/nom.pdf" (racine) ou "fr/enregistrement/nom.pdf" (thème)
     manifest = load_manifest()
+
+    def _manifest_key(pdf: Path, lang: str, theme: str) -> str:
+        return f"{lang}/{theme}/{pdf.name}" if theme else f"{lang}/{pdf.name}"
 
     if force:
         to_process = all_pdfs
         logger.info("Mode --force : tous les PDFs seront réingérés")
     else:
         to_process = [
-            (p, lang) for p, lang in all_pdfs
-            if f"{lang}/{p.name}" not in manifest
+            (p, lang, theme) for p, lang, theme in all_pdfs
+            if _manifest_key(p, lang, theme) not in manifest
         ]
         skipped = len(all_pdfs) - len(to_process)
         if skipped:
@@ -142,10 +156,11 @@ def run(force: bool = False):
     all_chunks = []
     newly_processed = {}
 
-    for pdf, lang in tqdm(to_process, desc="Parse+chunk", unit="pdf"):
-        manifest_key = f"{lang}/{pdf.name}"
+    for pdf, lang, theme in tqdm(to_process, desc="Parse+chunk", unit="pdf"):
+        manifest_key = _manifest_key(pdf, lang, theme)
         config = LANG_CONFIG[lang]
-        logger.info(f"\n── Traitement [{lang.upper()}] : {pdf.name}")
+        theme_label = f" [{theme}]" if theme else ""
+        logger.info(f"\n── Traitement [{lang.upper()}]{theme_label} : {pdf.name}")
         try:
             parsed = config["parser"](str(pdf))
             doc_meta = {
@@ -154,6 +169,7 @@ def run(force: bool = False):
                 "title":       parsed.metadata.get("theme", pdf.stem),
                 "date_publication": parsed.metadata.get("date_maj"),
                 "langue":      lang,
+                "theme":       theme,
             }
             chunks = config["chunker"](parsed, doc_meta, pdf_path=str(pdf))
             logger.info(
@@ -166,7 +182,7 @@ def run(force: bool = False):
                 "processed_at": datetime.now().isoformat(timespec="seconds"),
                 "langue":       lang,
                 "n_chunks":     len(chunks),
-                "theme":        parsed.metadata.get("theme", ""),
+                "theme":        theme,
             }
         except Exception as e:
             logger.error(f"Erreur sur {pdf.name} : {e}")

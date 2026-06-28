@@ -43,6 +43,7 @@ class HybridRetriever:
         doc_type: Optional[str] = None,
         source_file: Optional[str] = None,
         exclude_abroge: bool = False,
+        theme: Optional[str] = None,
     ) -> List[Dict]:
         """
         Pipeline complet : Dense -> BM25 -> RRF Fusion -> [Reranker BGE] -> top_n chunks.
@@ -54,6 +55,7 @@ class HybridRetriever:
             doc_type:       Filtre dense par type de document.
             source_file:    Filtre dense par fichier source.
             exclude_abroge: Exclut les chunks abroges des deux moteurs.
+            theme:          Filtre par thème/domaine (ex: 'enregistrement'). None = tout le corpus.
 
         Returns:
             Liste de dicts enrichis de 'rrf_score' et, si reranker actif, 'rerank_score'.
@@ -66,6 +68,7 @@ class HybridRetriever:
             doc_type=doc_type,
             source_file=source_file,
             exclude_abroge=exclude_abroge,
+            theme=theme,
         )
 
         # 2. Recherche BM25
@@ -73,6 +76,7 @@ class HybridRetriever:
             query=query,
             top_k=top_k,
             exclude_abroge=exclude_abroge,
+            theme=theme,
         )
 
         # 3. RRF Fusion sur chunk_id

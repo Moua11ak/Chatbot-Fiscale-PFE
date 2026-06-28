@@ -18,6 +18,7 @@ def vector_search(
     langue: Optional[str] = None,
     exclude_abroge: bool = False,
     references_filter: Optional[str] = None,
+    theme: Optional[str] = None,
 ) -> List[Dict]:
     """
     Recherche sémantique dans pgvector par cosine similarity (HNSW).
@@ -54,6 +55,9 @@ def vector_search(
     if references_filter:
         conditions.append("legal_references @> %s::text[]")
         where_params.append([references_filter])
+    if theme:
+        conditions.append("theme = %s")
+        where_params.append(theme)
 
     where_clause = ("WHERE " + " AND ".join(conditions)) if conditions else ""
 

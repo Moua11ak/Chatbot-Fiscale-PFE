@@ -13,6 +13,7 @@ class HistoryMessage(BaseModel):
 class ChatRequest(BaseModel):
     question: str
     langue: Optional[str] = None   # 'fr' | 'ar' | None (bilingue)
+    theme: Optional[str] = None    # 'enregistrement' | 'impot_societes' | None (tout le corpus)
     top_k: int = TOP_K_RETRIEVAL
     top_n: int = TOP_N_RERANK
     history: List[HistoryMessage] = []
