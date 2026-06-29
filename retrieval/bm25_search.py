@@ -16,11 +16,31 @@ from config.settings import TOP_K_RETRIEVAL, POSTGRES_URL
 def _tokenize(text: str) -> List[str]:
     """
     Tokenize for BM25: split on whitespace, apostrophes (French contractions),
-    and hyphens. Filter single-character tokens (l', d', j', etc.).
-    Handles both ASCII apostrophe (') and Unicode right single quote (').
+    and hyphens. Filter single-character tokens (l’, d’, j’, etc.).
+    Handles both ASCII apostrophe (‘) and Unicode right single quote (‘).
     """
-    tokens = re.split(r"[\s'’\-]+", text.lower())
+    tokens = re.split(r"[\s’’\-]+", text.lower())
     return [t for t in tokens if len(t) > 1]
+
+
+def _build_bm25_text(chunk: Dict) -> str:
+    """
+    Construit le texte BM25 en miroir de build_embedding_text() dans embedder.py :
+    titre + chapitre + section + texte du chunk.
+
+    Cela garantit que les titres de section (ex: ‘3-Taux de la redevance :’)
+    contribuent au score BM25, exactement comme ils enrichissent l’embedding vectoriel.
+    """
+    parts = []
+    if chunk.get("title"):
+        parts.append(chunk["title"])
+    if chunk.get("chapitre"):
+        parts.append(chunk["chapitre"])
+    if chunk.get("section"):
+        parts.append(chunk["section"])
+    if chunk.get("text"):
+        parts.append(chunk["text"])
+    return " ".join(parts)
 
 
 class BM25Search:
@@ -75,7 +95,7 @@ class BM25Search:
 
     def _build_index(self):
         """Tokenise les textes et construit BM25Okapi."""
-        tokenized = [_tokenize(c["text"]) for c in self._chunks]
+        tokenized = [_tokenize(_build_bm25_text(c)) for c in self._chunks]
         self._index = BM25Okapi(tokenized)
         # Index rapide chunk_id → position dans self._chunks
         self._id_to_pos = {c["chunk_id"]: i for i, c in enumerate(self._chunks)}
