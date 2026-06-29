@@ -414,7 +414,7 @@ _RAW_DIRS = {
 }
 
 
-def _ingest_single(pdf_path: Path, lang: str) -> int:
+def _ingest_single(pdf_path: Path, lang: str, theme: str = "") -> int:
     """Parse → chunk → embed → upsert a single PDF, then update the manifest."""
     from ingestion.parser_dgi import parse_fiche_dgi
     from ingestion.parser_ar import parse_fiche_ar
@@ -430,6 +430,7 @@ def _ingest_single(pdf_path: Path, lang: str) -> int:
         "title":            parsed.metadata.get("theme", pdf_path.stem),
         "date_publication": parsed.metadata.get("date_maj"),
         "langue":           lang,
+        "theme":            theme,
     }
     chunks = config["chunker"](parsed, doc_meta, pdf_path=str(pdf_path))
 
@@ -440,22 +441,23 @@ def _ingest_single(pdf_path: Path, lang: str) -> int:
     upsert_chunks(chunks, embeddings)
 
     manifest = load_manifest()
-    manifest[f"{lang}/{pdf_path.name}"] = {
+    manifest_key = f"{lang}/{theme}/{pdf_path.name}" if theme else f"{lang}/{pdf_path.name}"
+    manifest[manifest_key] = {
         "processed_at": datetime.now().isoformat(timespec="seconds"),
         "langue":       lang,
         "n_chunks":     len(chunks),
-        "theme":        parsed.metadata.get("theme", ""),
+        "theme":        theme,
     }
     save_manifest(manifest)
 
     return len(chunks)
 
 
-def _ingest_bg(dest: Path, lang: str):
+def _ingest_bg(dest: Path, lang: str, theme: str = ""):
     """Background task: full ingest pipeline, errors are logged but never bubble up."""
     try:
-        n = _ingest_single(dest, lang)
-        logger.success(f"[bg] Ingestion terminée : {dest.name} → {n} chunks")
+        n = _ingest_single(dest, lang, theme)
+        logger.success(f"[bg] Ingestion terminée : {dest.name} (theme={theme or 'general'}) → {n} chunks")
     except Exception as e:
         logger.error(f"[bg] Ingestion échouée pour {dest.name} : {e}")
 
@@ -465,6 +467,7 @@ async def ingest(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     langue: str = Form("fr"),
+    theme: str = Form(""),
 ):
     if not (file.filename or "").lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Seuls les fichiers PDF sont acceptés")
@@ -472,16 +475,17 @@ async def ingest(
     if langue not in _RAW_DIRS:
         raise HTTPException(status_code=400, detail="langue doit être 'fr', 'ar' ou 'others'")
 
-    raw_dir = _RAW_DIRS[langue]
+    # Save to theme subfolder if provided, otherwise root language folder
+    raw_dir = _RAW_DIRS[langue] / theme if theme else _RAW_DIRS[langue]
     raw_dir.mkdir(parents=True, exist_ok=True)
 
     dest = raw_dir / file.filename
     dest.write_bytes(await file.read())
 
-    background_tasks.add_task(_ingest_bg, dest, langue)
-    logger.info(f"Ingestion planifiée en arrière-plan : {file.filename} [{langue}]")
+    background_tasks.add_task(_ingest_bg, dest, langue, theme)
+    logger.info(f"Ingestion planifiée en arrière-plan : {file.filename} [{langue}] theme={theme or 'general'}")
 
-    return {"filename": file.filename, "langue": langue, "status": "processing"}
+    return {"filename": file.filename, "langue": langue, "theme": theme, "status": "processing"}
 
 
 @app.delete("/api/documents/{source_file:path}")
@@ -510,6 +514,24 @@ def delete_document_endpoint(source_file: str):
 
     logger.info(f"Document supprimé : {source_file} ({n_deleted} chunks, manifeste mis à jour, BM25 reconstruit)")
     return {"deleted": source_file, "n_chunks_removed": n_deleted}
+
+
+@app.get("/api/themes")
+def get_themes():
+    """Retourne la liste des thèmes distincts indexés dans le corpus."""
+    from ingestion.embedder import get_connection
+    try:
+        conn = get_connection()
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT DISTINCT theme FROM chunks WHERE theme IS NOT NULL AND theme <> '' ORDER BY theme"
+        )
+        themes = [row[0] for row in cur.fetchall()]
+        cur.close()
+        conn.close()
+        return {"themes": themes}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/api/export/ragas")

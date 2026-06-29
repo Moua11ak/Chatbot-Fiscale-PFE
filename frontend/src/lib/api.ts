@@ -125,3 +125,10 @@ export async function deleteDocument(sourceFile: string): Promise<{ deleted: str
   }
   return res.json();
 }
+
+export async function getThemes(): Promise<string[]> {
+  const res = await fetch(`${API_BASE}/themes`);
+  if (!res.ok) throw new Error("Thèmes inaccessibles");
+  const data = await res.json();
+  return data.themes as string[];
+}

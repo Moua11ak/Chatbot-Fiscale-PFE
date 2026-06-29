@@ -6,7 +6,7 @@ import {
   Database, BookOpen, Star, ArrowLeft, Trash2,
 } from "lucide-react";
 import clsx from "clsx";
-import { getStats, getLogs, annotateLog, exportRAGAS, deleteDocument } from "@/lib/api";
+import { getStats, getLogs, annotateLog, exportRAGAS, deleteDocument, getThemes } from "@/lib/api";
 import type { LogEntry, StatsResponse } from "@/lib/api";
 import { LogoDgiFull } from "@/components/Logos";
 
@@ -161,8 +161,20 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [deleting, setDeleting]           = useState(false);
 
-  const baselineRef  = useRef(0);
-  const pollRef      = useRef<ReturnType<typeof setInterval> | null>(null);
+  // ── Theme modal state ──────────────────────────────────────────────────────
+  const [modalOpen, setModalOpen]             = useState(false);
+  const [pendingFile, setPendingFile]         = useState<File | null>(null);
+  const [availableThemes, setAvailableThemes] = useState<string[]>([]);
+  const [selectedTheme, setSelectedTheme]     = useState("");
+  const [newThemeName, setNewThemeName]       = useState("");
+  const [themeMode, setThemeMode]             = useState<"existing" | "new">("existing");
+  const [loadingThemes, setLoadingThemes]     = useState(false);
+  const [themeLoadError, setThemeLoadError]   = useState("");
+  const confirmedThemeRef = useRef("");
+  const fileInputRef      = useRef<HTMLInputElement>(null);
+
+  const baselineRef = useRef(0);
+  const pollRef     = useRef<ReturnType<typeof setInterval> | null>(null);
 
   function stopPolling() {
     if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
@@ -185,6 +197,82 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
 
   useEffect(() => () => stopPolling(), []);
 
+  // ── Open theme modal (click or drag) ──────────────────────────────────────
+  async function openThemeModal(file?: File) {
+    setPendingFile(file ?? null);
+    setSelectedTheme("");
+    setNewThemeName("");
+    setThemeLoadError("");
+    setLoadingThemes(true);
+    setModalOpen(true);
+    try {
+      const themes = await getThemes();
+      console.log("[themes]", themes);
+      setAvailableThemes(themes);
+      setThemeMode(themes.length > 0 ? "existing" : "new");
+    } catch (err) {
+      console.error("[themes error]", err);
+      setThemeLoadError(err instanceof Error ? err.message : "Erreur inconnue");
+      setAvailableThemes([]);
+      setThemeMode("new");
+    }
+    setLoadingThemes(false);
+  }
+
+  // ── Confirm theme → trigger file picker or upload pending file ─────────────
+  function handleConfirmTheme() {
+    const theme = themeMode === "new" ? newThemeName.trim() : selectedTheme;
+    confirmedThemeRef.current = theme;
+    setModalOpen(false);
+    if (pendingFile) {
+      uploadFile(pendingFile, theme);
+      setPendingFile(null);
+    } else {
+      fileInputRef.current?.click();
+    }
+  }
+
+  function handleFileInputChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (file) uploadFile(file, confirmedThemeRef.current);
+    if (e.target) e.target.value = "";
+  }
+
+  // ── Upload ────────────────────────────────────────────────────────────────
+  async function uploadFile(file: File, theme: string) {
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      setUploadStatus("error"); setUploadMessage("Seuls les fichiers PDF sont acceptés."); return;
+    }
+    setUploading(true); setUploadStatus("idle");
+    baselineRef.current = stats?.total_chunks ?? 0;
+
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("langue", lang);
+    if (theme) fd.append("theme", theme);
+
+    try {
+      const res = await fetch("/api/ingest", { method: "POST", body: fd });
+      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.detail || `Erreur ${res.status}`); }
+      const data = await res.json();
+      setUploadStatus("success");
+      const themeLabel = theme ? ` [${theme}]` : "";
+      if (data.n_chunks != null) {
+        setUploadMessage(`${file.name}${themeLabel} ingéré — ${data.n_chunks} chunks créés.`);
+        onRefreshStats();
+      } else {
+        setUploadMessage(`${file.name}${themeLabel} sauvegardé — indexation en cours…`);
+        setProcessing(true);
+        startPolling(baselineRef.current);
+      }
+    } catch (err: unknown) {
+      setUploadStatus("error");
+      setUploadMessage(`Échec : ${err instanceof Error ? err.message : "Erreur inconnue"}`);
+    }
+    setUploading(false);
+  }
+
+  // ── Delete ────────────────────────────────────────────────────────────────
   async function handleDelete(sourceFile: string) {
     setDeleting(true);
     try {
@@ -199,37 +287,6 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
       setUploadMessage(`Échec suppression : ${err instanceof Error ? err.message : "Erreur inconnue"}`);
     }
     setDeleting(false);
-  }
-
-  async function handleUpload(files: FileList | null) {
-    if (!files || files.length === 0) return;
-    const file = files[0];
-    if (!file.name.endsWith(".pdf")) {
-      setUploadStatus("error"); setUploadMessage("Seuls les fichiers PDF sont acceptés."); return;
-    }
-    setUploading(true); setUploadStatus("idle");
-    baselineRef.current = stats?.total_chunks ?? 0;
-
-    const fd = new FormData();
-    fd.append("file", file); fd.append("langue", lang);
-    try {
-      const res = await fetch("/api/ingest", { method: "POST", body: fd });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.detail || `Erreur ${res.status}`); }
-      const data = await res.json();
-      setUploadStatus("success");
-      if (data.n_chunks != null) {
-        setUploadMessage(`${file.name} ingéré — ${data.n_chunks} chunks créés.`);
-        onRefreshStats();
-      } else {
-        setUploadMessage(`${file.name} sauvegardé — indexation en cours…`);
-        setProcessing(true);
-        startPolling(baselineRef.current);
-      }
-    } catch (err: unknown) {
-      setUploadStatus("error");
-      setUploadMessage(`Échec : ${err instanceof Error ? err.message : "Erreur inconnue"}`);
-    }
-    setUploading(false);
   }
 
   return (
@@ -259,33 +316,43 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
           ))}
         </div>
 
-        {/* Drop zone */}
-        <label
+        {/* Hidden file input — triggered programmatically after theme selection */}
+        <input ref={fileInputRef} type="file" accept=".pdf" className="hidden" onChange={handleFileInputChange} />
+
+        {/* Drop zone — click/drag opens theme modal first */}
+        <div
+          role="button"
+          tabIndex={0}
           className={clsx(
-            "flex flex-col items-center justify-center w-full h-36 border-2 border-dashed rounded-xl cursor-pointer transition-all",
+            "flex flex-col items-center justify-center w-full h-36 border-2 border-dashed rounded-xl cursor-pointer transition-all select-none",
             dragOver
               ? "border-navy-400 bg-navy-050"
               : "border-navy-900/15 bg-grey-050 hover:border-navy-700 hover:bg-navy-050/60"
           )}
+          onClick={() => !uploading && openThemeModal()}
+          onKeyDown={(e) => e.key === "Enter" && !uploading && openThemeModal()}
           onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
           onDragLeave={() => setDragOver(false)}
-          onDrop={(e) => { e.preventDefault(); setDragOver(false); handleUpload(e.dataTransfer.files); }}
+          onDrop={(e) => {
+            e.preventDefault(); setDragOver(false);
+            const file = e.dataTransfer.files?.[0];
+            if (file && !uploading) openThemeModal(file);
+          }}
         >
-          <input type="file" accept=".pdf" className="hidden" onChange={(e) => handleUpload(e.target.files)} />
           {uploading ? (
             <div className="flex flex-col items-center gap-2">
               <RefreshCw size={22} className="text-navy-700 animate-spin" />
               <p className="text-sm text-navy-800 font-semibold">Ingestion en cours…</p>
             </div>
           ) : (
-            <div className="flex flex-col items-center gap-2">
+            <div className="flex flex-col items-center gap-2 pointer-events-none">
               <Upload size={22} className="text-grey-400" strokeWidth={1.6} />
               <p className="text-sm text-grey-700">
                 Glissez un PDF ou <span className="text-navy-700 font-semibold underline underline-offset-2">parcourez</span>
               </p>
             </div>
           )}
-        </label>
+        </div>
 
         {processing && (
           <div className="space-y-2">
@@ -333,10 +400,7 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
                 <div key={file} className="flex items-center justify-between px-6 py-3.5 hover:bg-grey-050 transition-colors group">
                   <div className="flex items-center gap-3 min-w-0">
                     <FileText size={14} className="text-grey-400 flex-shrink-0" strokeWidth={1.6} />
-                    <span
-                      className="text-[13px] font-medium text-grey-800 truncate"
-                      dir={isAr ? "rtl" : "ltr"}
-                    >
+                    <span className="text-[13px] font-medium text-grey-800 truncate" dir={isAr ? "rtl" : "ltr"}>
                       {file.replace(".pdf", "")}
                     </span>
                   </div>
@@ -361,6 +425,123 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
         )}
       </div>
 
+      {/* ── Theme selection modal ─────────────────────────────────────────── */}
+      {modalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center px-4"
+          style={{ background: "rgba(31,46,84,0.55)", backdropFilter: "blur(6px)" }}
+          onClick={() => { setModalOpen(false); setPendingFile(null); }}
+        >
+          <div
+            className="w-full max-w-[500px] bg-white rounded-2xl shadow-4 p-7 space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div>
+              <p className="text-[16px] font-bold text-navy-900">Choisir un thème</p>
+              <p className="text-[12px] text-grey-500 mt-0.5">
+                Le thème organise vos documents par domaine fiscal (enregistrement, TVA, IS…)
+              </p>
+            </div>
+
+            {loadingThemes ? (
+              <div className="py-8 text-center text-grey-400 text-sm animate-pulse">Chargement des thèmes…</div>
+            ) : themeLoadError ? (
+              <div className="text-[12px] text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
+                Erreur chargement thèmes : {themeLoadError}
+              </div>
+            ) : (
+              <>
+                {/* Existing themes */}
+                {availableThemes.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-semibold text-grey-500 uppercase tracking-wide">Thèmes existants</p>
+                    <div className="flex flex-wrap gap-2">
+                      {availableThemes.map((t) => (
+                        <button
+                          key={t}
+                          onClick={() => { setSelectedTheme(t); setThemeMode("existing"); }}
+                          className={clsx(
+                            "px-3.5 py-1.5 rounded-full text-[13px] font-semibold border transition-all",
+                            selectedTheme === t && themeMode === "existing"
+                              ? "bg-navy-700 text-white border-navy-700 shadow-1"
+                              : "bg-white text-grey-700 border-navy-900/15 hover:border-navy-700"
+                          )}
+                        >
+                          {t}
+                        </button>
+                      ))}
+                      {/* General corpus option */}
+                      <button
+                        onClick={() => { setSelectedTheme(""); setThemeMode("existing"); }}
+                        className={clsx(
+                          "px-3.5 py-1.5 rounded-full text-[13px] font-semibold border transition-all",
+                          themeMode === "existing" && selectedTheme === ""
+                            ? "bg-grey-600 text-white border-grey-600"
+                            : "bg-white text-grey-500 border-navy-900/15 hover:border-grey-400"
+                        )}
+                      >
+                        Corpus général
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Divider */}
+                {availableThemes.length > 0 && (
+                  <div className="relative">
+                    <div className="absolute inset-0 flex items-center">
+                      <div className="w-full border-t border-navy-900/10" />
+                    </div>
+                    <div className="relative flex justify-center">
+                      <span className="bg-white px-3 text-[11px] text-grey-400 font-medium">ou créer un nouveau</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* New theme input */}
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-semibold text-grey-500 uppercase tracking-wide">Nouveau thème</p>
+                  <input
+                    type="text"
+                    value={newThemeName}
+                    onChange={(e) => { setNewThemeName(e.target.value); setThemeMode("new"); }}
+                    onFocus={() => setThemeMode("new")}
+                    placeholder="ex : impot_societes, tva, irpp…"
+                    className={clsx(
+                      "w-full text-[13px] border rounded-lg px-4 py-2.5 focus:outline-none transition-all text-navy-900 placeholder:text-grey-400",
+                      themeMode === "new" ? "border-navy-700 ring-1 ring-navy-200" : "border-navy-900/15 focus:border-navy-700"
+                    )}
+                  />
+                  {themeMode === "new" && !newThemeName.trim() && (
+                    <p className="text-[11px] text-grey-400">Laisser vide pour ajouter au corpus général sans thème</p>
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* Actions */}
+            <div className="flex gap-2 justify-end pt-1 border-t border-navy-900/[0.06]">
+              <button
+                onClick={() => { setModalOpen(false); setPendingFile(null); }}
+                className="text-[13px] font-semibold text-grey-700 hover:text-navy-800 px-4 py-2.5 rounded-lg hover:bg-grey-100 transition-colors"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={handleConfirmTheme}
+                disabled={loadingThemes}
+                className="inline-flex items-center gap-2 text-[13px] font-semibold text-white bg-navy-700 hover:bg-navy-600 disabled:opacity-40 px-5 py-2.5 rounded-lg transition-colors shadow-1"
+              >
+                <Upload size={13} />
+                {pendingFile ? "Confirmer" : "Confirmer et choisir le PDF"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Delete confirm modal ──────────────────────────────────────────── */}
       {confirmDelete && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center px-4"
