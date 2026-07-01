@@ -38,7 +38,14 @@ dependencies = [
     "uvicorn>=0.46.0",
     "fastapi>=0.136.1",
     "python-multipart>=0.0.27",
+    "matplotlib>=3.11.0",
 ]
 
 [tool.hatch.build.targets.wheel]
 packages = ["ingestion", "config", "api", "retrieval", "generation", "evaluation"]
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.3.0",
+    "notebook>=7.6.0",
+]
