@@ -59,7 +59,7 @@ OPENROUTER_CHUNK_MODEL = os.getenv("OPENROUTER_CHUNK_MODEL", "meta-llama/llama-3
 
 # ── Retrieval ─────────────────────────────────────────────────────────────
 TOP_K_RETRIEVAL = int(os.getenv("TOP_K_RETRIEVAL", "10"))
-TOP_N_RERANK    = int(os.getenv("TOP_N_RERANK", "4"))
+TOP_N_RERANK    = int(os.getenv("TOP_N_RERANK", "6"))
 
 # ── Reranker ───────────────────────────────────────────────────────────────
 # BAAI/bge-reranker-v2-m3 : multilingue (fr + ar), ~560M params
