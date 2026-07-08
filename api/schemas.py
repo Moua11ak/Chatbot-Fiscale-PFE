@@ -70,3 +70,34 @@ class StatsResponse(BaseModel):
     total_chunks: int
     by_doc_type: Dict[str, int]
     by_source_file: Dict[str, int]
+
+
+# ── Auth ──────────────────────────────────────────────────────────────────────
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class RegisterRequest(BaseModel):
+    email: str
+    name: str
+    password: str
+
+
+class MeResponse(BaseModel):
+    id: int
+    email: str
+    name: str
+    role: str
+
+
+class UserResponse(BaseModel):
+    id: int
+    email: str
+    name: str
+    role: str
+    status: str
+    created_at: datetime
+    approved_at: Optional[datetime] = None
+    approved_by: Optional[str] = None

@@ -66,3 +66,17 @@ TOP_N_RERANK    = int(os.getenv("TOP_N_RERANK", "6"))
 # Desactiver avec USE_RERANKER=false si ressources limitees
 RERANKER_MODEL = os.getenv("RERANKER_MODEL", "BAAI/bge-reranker-v2-m3")
 USE_RERANKER   = os.getenv("USE_RERANKER", "true").lower() == "true"
+
+# ── Authentification ───────────────────────────────────────────────────────
+JWT_SECRET    = os.getenv("JWT_SECRET", "CHANGE_ME_IN_PRODUCTION_MINIMUM_32_CHARS")
+JWT_TTL_HOURS = int(os.getenv("JWT_TTL_HOURS", "8"))
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+
+# ── SMTP (notifications email) ─────────────────────────────────────────────
+SMTP_HOST     = os.getenv("SMTP_HOST", "")
+SMTP_PORT     = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USER     = os.getenv("SMTP_USER", "")
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+SMTP_FROM     = os.getenv("SMTP_FROM", "")
+ADMIN_EMAIL   = os.getenv("ADMIN_EMAIL", "")   # reçoit les alertes de demande d'accès
+APP_URL       = os.getenv("APP_URL", "http://localhost:3000")

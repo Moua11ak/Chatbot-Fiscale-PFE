@@ -8,6 +8,7 @@ GET  /api/stats
 Lancement :
     uvicorn api.main:app --reload --host 0.0.0.0 --port 8000
 """
+import os
 import sys
 import re
 import time
@@ -20,7 +21,7 @@ from contextlib import asynccontextmanager
 
 from typing import List
 
-from fastapi import FastAPI, HTTPException, UploadFile, File, Form, BackgroundTasks
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form, BackgroundTasks, Depends, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, StreamingResponse
 from loguru import logger
@@ -40,8 +41,18 @@ from api.schemas import (
     ChatRequest, ChatResponse, ChunkInfo,
     HealthResponse, StatsResponse,
     AnnotateRequest, LogEntry,
+    LoginRequest, RegisterRequest, MeResponse, UserResponse,
 )
+from api.auth import (
+    hash_password, verify_password, create_token,
+    is_domain_allowed, require_admin, require_super_admin,
+)
+from api.mailer import notify_admin_pending_user, notify_user_approved, notify_user_disabled
 from storage.qa_log import init_table, log_qa, annotate, get_logs, export_ragas
+from storage.users import (
+    init_users_table, create_user, get_user_by_email,
+    list_users, update_user_status,
+)
 
 # ── Singleton retriever ────────────────────────────────────────────────────────
 
@@ -54,6 +65,7 @@ async def lifespan(app: FastAPI):
     logger.info("Demarrage API — migration DB + chargement HybridRetriever...")
     init_db()   # applique ALTER TABLE ADD COLUMN theme si absent
     init_table()
+    init_users_table()
     _retriever = HybridRetriever()
     logger.success(
         f"API prete  |  corpus={_retriever.bm25.corpus_size} chunks  "
@@ -362,6 +374,107 @@ async def chat_stream(request: ChatRequest):
     return StreamingResponse(generate(), media_type="text/event-stream", headers=_STREAM_HEADERS)
 
 
+# ── Auth routes ───────────────────────────────────────────────────────────────
+
+_COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+
+
+@app.post("/api/auth/login")
+def login(body: LoginRequest, response: Response):
+    user = get_user_by_email(body.email)
+    if not user or not verify_password(body.password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect")
+    if user["status"] == "pending":
+        raise HTTPException(status_code=403, detail="Compte en attente d'approbation")
+    if user["status"] == "disabled":
+        raise HTTPException(status_code=403, detail="Compte désactivé")
+    token = create_token(user["id"], user["role"])
+    response.set_cookie(
+        key="admin_token",
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=_COOKIE_SECURE,
+        path="/",
+        max_age=int(os.getenv("JWT_TTL_HOURS", "8")) * 3600,
+    )
+    return {"ok": True, "role": user["role"], "name": user["name"]}
+
+
+@app.post("/api/auth/logout")
+def logout(response: Response):
+    response.delete_cookie(key="admin_token", path="/")
+    return {"ok": True}
+
+
+@app.get("/api/auth/me", response_model=MeResponse)
+def me(current_user: dict = Depends(require_admin)):
+    return MeResponse(
+        id=current_user["id"],
+        email=current_user["email"],
+        name=current_user["name"],
+        role=current_user["role"],
+    )
+
+
+@app.post("/api/auth/register")
+def register(body: RegisterRequest, background_tasks: BackgroundTasks):
+    if not is_domain_allowed(body.email):
+        raise HTTPException(
+            status_code=400,
+            detail="Votre domaine email n'est pas autorisé. Contactez votre responsable.",
+        )
+    if len(body.password) < 8:
+        raise HTTPException(status_code=400, detail="Le mot de passe doit faire au moins 8 caractères")
+    if get_user_by_email(body.email):
+        raise HTTPException(status_code=409, detail="Un compte existe déjà pour cet email")
+    create_user(
+        email=body.email,
+        name=body.name,
+        password_hash=hash_password(body.password),
+        role="admin",
+        status="pending",
+    )
+    background_tasks.add_task(notify_admin_pending_user, body.name, body.email)
+    logger.info(f"Nouvelle demande d'accès en attente : {body.email}")
+    return {"ok": True, "message": "Demande envoyée — vous serez notifié par email dès validation"}
+
+
+# ── User management (super_admin) ─────────────────────────────────────────────
+
+@app.get("/api/admin/users", response_model=List[UserResponse])
+def admin_list_users(current_user: dict = Depends(require_super_admin)):
+    return list_users()
+
+
+@app.patch("/api/admin/users/{user_id}/approve")
+def admin_approve_user(user_id: int, background_tasks: BackgroundTasks, current_user: dict = Depends(require_super_admin)):
+    from storage.users import get_user_by_id
+    user = get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+    if user["status"] == "active":
+        raise HTTPException(status_code=400, detail="Compte déjà actif")
+    update_user_status(user_id, "active", approved_by=current_user["email"])
+    background_tasks.add_task(notify_user_approved, user["name"], user["email"])
+    logger.info(f"Compte approuvé : {user['email']} par {current_user['email']}")
+    return {"ok": True, "user_id": user_id}
+
+
+@app.patch("/api/admin/users/{user_id}/disable")
+def admin_disable_user(user_id: int, background_tasks: BackgroundTasks, current_user: dict = Depends(require_super_admin)):
+    from storage.users import get_user_by_id
+    user = get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+    if user["id"] == current_user["id"]:
+        raise HTTPException(status_code=400, detail="Vous ne pouvez pas désactiver votre propre compte")
+    update_user_status(user_id, "disabled")
+    background_tasks.add_task(notify_user_disabled, user["name"], user["email"])
+    logger.info(f"Compte désactivé : {user['email']} par {current_user['email']}")
+    return {"ok": True, "user_id": user_id}
+
+
 @app.get("/api/health", response_model=HealthResponse)
 def health():
     db_ok = test_connection()
@@ -380,7 +493,7 @@ def health():
 
 
 @app.get("/api/stats", response_model=StatsResponse)
-def stats():
+def stats(_: dict = Depends(require_admin)):
     try:
         s = get_stats()
         return StatsResponse(**s)
@@ -389,7 +502,7 @@ def stats():
 
 
 @app.get("/api/logs", response_model=List[LogEntry])
-def logs(limit: int = 100, golden: bool = False):
+def logs(limit: int = 100, golden: bool = False, _: dict = Depends(require_admin)):
     """Retourne les derniers logs Q/R (tous ou uniquement les dorés)."""
     try:
         return get_logs(limit=limit, only_golden=golden)
@@ -398,7 +511,7 @@ def logs(limit: int = 100, golden: bool = False):
 
 
 @app.patch("/api/logs/{log_id}/annotate")
-def annotate_log(log_id: int, body: AnnotateRequest):
+def annotate_log(log_id: int, body: AnnotateRequest, _: dict = Depends(require_admin)):
     """Ajoute une réponse de référence et marque l'entrée comme dorée."""
     try:
         annotate(log_id, body.ground_truth, body.is_golden)
@@ -468,6 +581,7 @@ async def ingest(
     file: UploadFile = File(...),
     langue: str = Form("fr"),
     theme: str = Form(""),
+    _: dict = Depends(require_admin),
 ):
     if not (file.filename or "").lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Seuls les fichiers PDF sont acceptés")
@@ -489,7 +603,7 @@ async def ingest(
 
 
 @app.delete("/api/documents/{source_file:path}")
-def delete_document_endpoint(source_file: str):
+def delete_document_endpoint(source_file: str, _: dict = Depends(require_admin)):
     """
     Supprime un document du corpus :
       1. Chunks supprimés de PostgreSQL (l'index HNSW se met à jour automatiquement)
@@ -517,7 +631,7 @@ def delete_document_endpoint(source_file: str):
 
 
 @app.get("/api/themes")
-def get_themes():
+def get_themes(_: dict = Depends(require_admin)):
     """Retourne la liste des thèmes distincts indexés dans le corpus."""
     from ingestion.embedder import get_connection
     try:
@@ -535,7 +649,7 @@ def get_themes():
 
 
 @app.get("/api/export/ragas")
-def export(golden_only: bool = True):
+def export(golden_only: bool = True, _: dict = Depends(require_admin)):
     """
     Exporte les paires Q/R au format RAGAS.
     golden_only=true  → uniquement les entrées validées par un expert.
