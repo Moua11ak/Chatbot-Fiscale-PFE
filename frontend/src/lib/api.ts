@@ -1,5 +1,25 @@
 const API_BASE = "/api";
 
+// ── Auth types ─────────────────────────────────────────────────────────────
+
+export interface UserResponse {
+  id: number;
+  email: string;
+  name: string;
+  role: string;
+  status: string;
+  created_at: string;
+  approved_at: string | null;
+  approved_by: string | null;
+}
+
+export interface MeResponse {
+  id: number;
+  email: string;
+  name: string;
+  role: string;
+}
+
 // ── Types ──────────────────────────────────────────────────────────────────
 
 export interface ChunkInfo {
@@ -85,13 +105,13 @@ export async function getHealth(): Promise<HealthResponse> {
 }
 
 export async function getStats(): Promise<StatsResponse> {
-  const res = await fetch(`${API_BASE}/stats`);
+  const res = await fetch(`${API_BASE}/stats`, { credentials: "include" });
   if (!res.ok) throw new Error("Stats inaccessibles");
   return res.json();
 }
 
 export async function getLogs(limit = 100, golden = false): Promise<LogEntry[]> {
-  const res = await fetch(`${API_BASE}/logs?limit=${limit}&golden=${golden}`);
+  const res = await fetch(`${API_BASE}/logs?limit=${limit}&golden=${golden}`, { credentials: "include" });
   if (!res.ok) throw new Error("Logs inaccessibles");
   return res.json();
 }
@@ -104,13 +124,14 @@ export async function annotateLog(
   const res = await fetch(`${API_BASE}/logs/${logId}/annotate`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
+    credentials: "include",
     body: JSON.stringify({ ground_truth: groundTruth, is_golden: isGolden }),
   });
   if (!res.ok) throw new Error("Annotation échouée");
 }
 
 export async function exportRAGAS(goldenOnly = true): Promise<unknown> {
-  const res = await fetch(`${API_BASE}/export/ragas?golden_only=${goldenOnly}`);
+  const res = await fetch(`${API_BASE}/export/ragas?golden_only=${goldenOnly}`, { credentials: "include" });
   if (!res.ok) throw new Error("Export échoué");
   return res.json();
 }
@@ -118,6 +139,7 @@ export async function exportRAGAS(goldenOnly = true): Promise<unknown> {
 export async function deleteDocument(sourceFile: string): Promise<{ deleted: string; n_chunks_removed: number }> {
   const res = await fetch(`${API_BASE}/documents/${encodeURIComponent(sourceFile)}`, {
     method: "DELETE",
+    credentials: "include",
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -127,8 +149,50 @@ export async function deleteDocument(sourceFile: string): Promise<{ deleted: str
 }
 
 export async function getThemes(): Promise<string[]> {
-  const res = await fetch(`${API_BASE}/themes`);
+  const res = await fetch(`${API_BASE}/themes`, { credentials: "include" });
   if (!res.ok) throw new Error("Thèmes inaccessibles");
   const data = await res.json();
   return data.themes as string[];
+}
+
+// ── Auth API ───────────────────────────────────────────────────────────────
+
+export async function getMe(): Promise<MeResponse> {
+  const res = await fetch(`${API_BASE}/auth/me`, { credentials: "include" });
+  if (!res.ok) throw new Error("Non authentifié");
+  return res.json();
+}
+
+export async function logout(): Promise<void> {
+  await fetch(`${API_BASE}/auth/logout`, { method: "POST", credentials: "include" });
+}
+
+// ── User management API (super_admin) ─────────────────────────────────────
+
+export async function listUsers(): Promise<UserResponse[]> {
+  const res = await fetch(`${API_BASE}/admin/users`, { credentials: "include" });
+  if (!res.ok) throw new Error("Accès refusé");
+  return res.json();
+}
+
+export async function approveUser(userId: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/admin/users/${userId}/approve`, {
+    method: "PATCH",
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail ?? `Erreur ${res.status}`);
+  }
+}
+
+export async function disableUser(userId: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/admin/users/${userId}/disable`, {
+    method: "PATCH",
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail ?? `Erreur ${res.status}`);
+  }
 }

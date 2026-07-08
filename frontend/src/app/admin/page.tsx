@@ -1,21 +1,24 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useRouter } from "next/navigation";
 import {
   Upload, FileText, RefreshCw, CheckCircle, AlertCircle, Clock,
-  Database, BookOpen, Star, ArrowLeft, Trash2,
+  Database, BookOpen, Star, ArrowLeft, Trash2, LogOut, Users,
 } from "lucide-react";
 import clsx from "clsx";
-import { getStats, getLogs, annotateLog, exportRAGAS, deleteDocument, getThemes } from "@/lib/api";
-import type { LogEntry, StatsResponse } from "@/lib/api";
+import { getStats, getLogs, annotateLog, exportRAGAS, deleteDocument, getThemes, getMe, logout } from "@/lib/api";
+import type { LogEntry, StatsResponse, MeResponse } from "@/lib/api";
 import { LogoDgiFull } from "@/components/Logos";
 
 type Tab = "corpus" | "logs";
 
 export default function AdminPage() {
+  const router = useRouter();
   const [tab, setTab]                   = useState<Tab>("corpus");
   const [stats, setStats]               = useState<StatsResponse | null>(null);
   const [logs, setLogs]                 = useState<LogEntry[]>([]);
+  const [me, setMe]                     = useState<MeResponse | null>(null);
   const [loadingStats, setLoadingStats] = useState(true);
   const [loadingLogs, setLoadingLogs]   = useState(false);
 
@@ -33,10 +36,16 @@ export default function AdminPage() {
 
   useEffect(() => { refreshStats(); }, [refreshStats]);
   useEffect(() => { if (tab === "logs") refreshLogs(); }, [tab, refreshLogs]);
+  useEffect(() => { getMe().then(setMe).catch(() => setMe(null)); }, []);
+
+  async function handleLogout() {
+    await logout();
+    router.push("/admin/login");
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-paper">
-      <AdminHeader />
+      <AdminHeader me={me} onLogout={handleLogout} />
 
       <main className="flex-1">
         <div className="max-w-[1100px] mx-auto w-full px-8 py-10 space-y-8">
@@ -98,20 +107,43 @@ export default function AdminPage() {
 
 // ── Admin header ───────────────────────────────────────────────────────────
 
-function AdminHeader() {
+function AdminHeader({ me, onLogout }: { me: MeResponse | null; onLogout: () => Promise<void> }) {
   return (
     <header className="bg-paper border-b border-navy-900/10">
       <div className="max-w-[1200px] mx-auto px-8 h-[72px] flex items-center justify-between">
         <a href="/" className="flex items-center" aria-label="DGI">
           <LogoDgiFull height={48} />
         </a>
-        <a
-          href="/"
-          className="inline-flex items-center gap-2 text-[13px] font-semibold text-grey-700 hover:text-navy-800 transition-colors"
-        >
-          <ArrowLeft size={14} />
-          Retour à l'accueil
-        </a>
+        <div className="flex items-center gap-3">
+          {me?.role === "super_admin" && (
+            <a
+              href="/admin/users"
+              className="inline-flex items-center gap-2 text-[13px] font-semibold text-grey-700 hover:text-navy-800 transition-colors"
+            >
+              <Users size={14} />
+              Gestion des accès
+            </a>
+          )}
+          {me && (
+            <span className="text-[12px] text-grey-500 hidden md:block">
+              {me.name}
+            </span>
+          )}
+          <button
+            onClick={onLogout}
+            className="inline-flex items-center gap-2 text-[13px] font-semibold text-grey-700 hover:text-red-700 transition-colors"
+          >
+            <LogOut size={14} />
+            Déconnexion
+          </button>
+          <a
+            href="/"
+            className="inline-flex items-center gap-2 text-[13px] font-semibold text-grey-700 hover:text-navy-800 transition-colors"
+          >
+            <ArrowLeft size={14} />
+            Accueil
+          </a>
+        </div>
       </div>
     </header>
   );
