@@ -39,6 +39,8 @@ dependencies = [
     "fastapi>=0.136.1",
     "python-multipart>=0.0.27",
     "matplotlib>=3.11.0",
+    "python-jose>=3.5.0",
+    "passlib>=1.7.4",
 ]
 
 [tool.hatch.build.targets.wheel]
