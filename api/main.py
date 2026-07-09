@@ -18,12 +18,13 @@ import asyncio
 from datetime import datetime
 from pathlib import Path
 from contextlib import asynccontextmanager
+from urllib.parse import quote
 
 from typing import List
 
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form, BackgroundTasks, Depends, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, StreamingResponse, FileResponse
 from loguru import logger
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -600,6 +601,36 @@ async def ingest(
     logger.info(f"Ingestion planifiée en arrière-plan : {file.filename} [{langue}] theme={theme or 'general'}")
 
     return {"filename": file.filename, "langue": langue, "theme": theme, "status": "processing"}
+
+
+@app.get("/api/pdf/{source_file:path}")
+def serve_pdf(source_file: str):
+    """
+    Sert un PDF depuis data/raw/ pour lecture inline dans le navigateur.
+    Recherche récursive dans fr/, ar/ et others/ par nom de fichier.
+    Aucune authentification requise (même accès que le chat).
+    """
+    # Strip directory traversal — keep only the bare filename
+    safe_name = Path(source_file).name
+    if not safe_name.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Seuls les fichiers PDF sont accessibles")
+
+    raw_dirs = [
+        Path(DATA_RAW_FR_DIR),
+        Path(DATA_RAW_AR_DIR),
+        Path(DATA_RAW_OTHERS_DIR),
+    ]
+    for raw_dir in raw_dirs:
+        matches = list(raw_dir.rglob(safe_name))
+        if matches:
+            pdf_path = matches[0]
+            encoded_name = quote(safe_name, safe="")
+            return FileResponse(
+                path=str(pdf_path),
+                media_type="application/pdf",
+                headers={"Content-Disposition": f"inline; filename*=UTF-8''{encoded_name}"},
+            )
+    raise HTTPException(status_code=404, detail=f"Document '{safe_name}' introuvable dans le corpus")
 
 
 @app.delete("/api/documents/{source_file:path}")

@@ -7,10 +7,11 @@ import ReactMarkdown from "react-markdown";
 import {
   ArrowUp, Plus, ChevronLeft, ChevronRight, HelpCircle,
   FileText, Copy, ThumbsUp, ThumbsDown, RotateCw, ArrowLeft, Trash2,
+  Download, X,
 } from "lucide-react";
 import clsx from "clsx";
 import { getHealth, type ChunkInfo } from "@/lib/api";
-import { ColumnWhite } from "@/components/Logos";
+import { ColumnWhite, ColumnNavy } from "@/components/Logos";
 
 type Lang = "fr" | "ar";
 
@@ -101,6 +102,7 @@ function ChatPageInner() {
   const [online, setOnline]       = useState<boolean | null>(null);
   const [streamingStatus, setStreamingStatus] = useState("");
   const [input, setInput]         = useState("");
+  const [pdfPanel, setPdfPanel]   = useState<{ url: string; name: string } | null>(null);
 
   const [history, setHistory]               = useState<StoredConversation[]>([]);
   const [activeId, setActiveIdState]        = useState<string | null>(null);
@@ -309,6 +311,7 @@ function ChatPageInner() {
                     m.id === messages.filter((x) => x.role === "assistant").at(-1)?.id
                   }
                   streamingStatus={streamingStatus}
+                  onOpenPdf={(url, name) => setPdfPanel({ url, name })}
                 />
               ))}
               <div ref={bottomRef} />
@@ -346,6 +349,15 @@ function ChatPageInner() {
             setConfirmDeleteId(null);
           }}
           onCancel={() => setConfirmDeleteId(null)}
+        />
+      )}
+
+      {pdfPanel && (
+        <PdfPanel
+          url={pdfPanel.url}
+          name={pdfPanel.name}
+          lang={lang}
+          onClose={() => setPdfPanel(null)}
         />
       )}
     </div>
@@ -641,13 +653,14 @@ function EmptyState({ lang, userName, onPick }: { lang: Lang; userName: string; 
 // ── Message bubble ─────────────────────────────────────────────────────────
 
 function MessageBubble({
-  msg, lang, userInitial, isStreaming, streamingStatus,
+  msg, lang, userInitial, isStreaming, streamingStatus, onOpenPdf,
 }: {
   msg: UIMessage;
   lang: Lang;
   userInitial: string;
   isStreaming: boolean;
   streamingStatus: string;
+  onOpenPdf: (url: string, name: string) => void;
 }) {
   const isAr = lang === "ar";
   const isUser = msg.role === "user";
@@ -716,7 +729,7 @@ function MessageBubble({
             </div>
             <div className="grid sm:grid-cols-2 gap-2.5 dgi-fade-up">
               {chunksData.chunks.slice(0, 6).map((c, i) => (
-                <CitationCard key={i} chunk={c} lang={lang} />
+                <CitationCard key={i} chunk={c} lang={lang} onOpen={onOpenPdf} />
               ))}
             </div>
           </>
@@ -754,7 +767,13 @@ function MessageBubble({
 
 // ── Citation card ──────────────────────────────────────────────────────────
 
-function CitationCard({ chunk, lang }: { chunk: ChunkInfo; lang: Lang }) {
+function CitationCard({
+  chunk, lang, onOpen,
+}: {
+  chunk: ChunkInfo;
+  lang: Lang;
+  onOpen: (url: string, name: string) => void;
+}) {
   const isAr = lang === "ar";
   const title = chunk.source_file.replace(/\.pdf$/i, "");
   const score = chunk.rerank_score != null
@@ -765,20 +784,48 @@ function CitationCard({ chunk, lang }: { chunk: ChunkInfo; lang: Lang }) {
     ? chunk.score.toFixed(2)
     : "";
 
+  const pdfUrl = `/api/pdf/${encodeURIComponent(chunk.source_file)}`;
+
   return (
-    <div className={clsx(
-      "relative bg-white border border-navy-900/10 rounded-lg px-3.5 py-3 flex flex-col gap-1.5 hover:bg-paper hover:-translate-y-[1px] transition-all duration-150 ease-out-soft cursor-pointer",
-      isAr ? "pr-5" : "pl-5"
-    )}>
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen(pdfUrl, title)}
+      onKeyDown={(e) => e.key === "Enter" && onOpen(pdfUrl, title)}
+      title={isAr ? `فتح ${title}` : `Ouvrir ${title}`}
+      className={clsx(
+        "group relative bg-white border border-navy-900/10 rounded-lg px-3.5 py-3 flex flex-col gap-1.5 cursor-pointer",
+        "hover:bg-paper hover:-translate-y-[1px] hover:border-gold-300 hover:shadow-[0_2px_8px_rgba(0,0,0,0.10)]",
+        "transition-all duration-150 ease-out-soft",
+        isAr ? "pr-5" : "pl-5"
+      )}
+    >
       <span className={clsx(
         "absolute top-3 bottom-3 w-[2px] bg-gold-600 rounded-full",
         isAr ? "right-0" : "left-0"
       )} />
-      <div className="inline-flex items-center gap-1.5 text-[10px] font-bold text-gold-700 uppercase tracking-[0.1em]">
+
+      {/* Download button — appears on hover, force-saves without opening panel */}
+      <a
+        href={pdfUrl}
+        download={chunk.source_file}
+        onClick={(e) => e.stopPropagation()}
+        title={isAr ? "تحميل PDF" : "Télécharger le PDF"}
+        className={clsx(
+          "absolute top-2.5 opacity-0 group-hover:opacity-100 transition-opacity",
+          "w-[22px] h-[22px] rounded flex items-center justify-center",
+          "text-navy-400 hover:text-navy-700 hover:bg-navy-100",
+          isAr ? "left-2.5" : "right-2.5"
+        )}
+      >
+        <Download size={11} strokeWidth={2} />
+      </a>
+
+      <div className="inline-flex items-center gap-1.5 text-[10px] font-bold text-gold-700 uppercase tracking-[0.1em] pr-7">
         <FileText size={11} strokeWidth={2} />
         <span className="truncate">{title}</span>
         {chunk.est_abroge && (
-          <span className="ml-1 text-[9px] bg-red-50 text-red-600 border border-red-100 px-1.5 py-0.5 rounded-full font-bold">
+          <span className="ml-1 text-[9px] bg-red-50 text-red-600 border border-red-100 px-1.5 py-0.5 rounded-full font-bold flex-shrink-0">
             {isAr ? "ملغى" : "ABROGÉ"}
           </span>
         )}
@@ -899,7 +946,7 @@ function Composer({
     <div className="relative z-10 max-w-[800px] mx-auto w-full px-7 pt-4 pb-6">
       <div className="flex items-end gap-1.5 bg-white border border-navy-900/10 rounded-3xl px-3.5 py-2 shadow-[0_4px_16px_rgba(0,0,0,0.2)] transition-all focus-within:border-navy-700">
         <textarea
-          ref={textareaRef}
+          ref={textareaRef as unknown as React.Ref<HTMLTextAreaElement>}
           value={value}
           onChange={onChange}
           onKeyDown={onKeyDown}
@@ -924,5 +971,95 @@ function Composer({
           : "Outil expérimental — vérifiez toujours les réponses avec un expert de la CIFD"}
       </p>
     </div>
+  );
+}
+
+// ── PDF panel ──────────────────────────────────────────────────────────────
+
+function PdfPanel({
+  url, name, lang, onClose,
+}: {
+  url: string;
+  name: string;
+  lang: Lang;
+  onClose: () => void;
+}) {
+  const isAr = lang === "ar";
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <>
+      {/* Backdrop */}
+      <div
+        className="fixed inset-0 z-40 bg-navy-900/60 backdrop-blur-[3px]"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+
+      {/* Centered modal wrapper */}
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center p-5 pointer-events-none"
+        aria-modal="true"
+        role="dialog"
+        aria-label={name}
+      >
+        <div
+          className="pointer-events-auto w-full max-w-[1100px] h-[88vh] bg-white rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.35)] flex flex-col overflow-hidden"
+          style={{ animation: "pdfModalIn 0.22s cubic-bezier(0.34,1.56,0.64,1) both" }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Header — light band with DGI column mark */}
+          <div className={clsx(
+            "flex items-center gap-3 px-5 py-3 bg-paper border-b border-navy-900/10 flex-shrink-0",
+            isAr && "flex-row-reverse"
+          )}>
+            <ColumnNavy size={28} />
+            <div className="w-px h-5 bg-navy-900/10 flex-shrink-0" />
+            <FileText size={13} className="text-gold-700 flex-shrink-0" strokeWidth={2} />
+            <span
+              className="text-[13px] font-semibold text-navy-900 truncate flex-1 min-w-0"
+              dir="auto"
+              title={name}
+            >
+              {name}
+            </span>
+            <a
+              href={url}
+              download={name}
+              title={isAr ? "تحميل" : "Télécharger le PDF"}
+              className="flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-grey-500 hover:text-navy-700 hover:bg-navy-100 transition-colors"
+            >
+              <Download size={15} strokeWidth={2} />
+            </a>
+            <button
+              onClick={onClose}
+              title={isAr ? "إغلاق" : "Fermer"}
+              className="flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-grey-500 hover:text-navy-700 hover:bg-navy-100 transition-colors"
+            >
+              <X size={15} strokeWidth={2} />
+            </button>
+          </div>
+
+          {/* PDF viewer */}
+          <iframe
+            src={url}
+            title={name}
+            className="flex-1 w-full border-0 bg-grey-100"
+          />
+        </div>
+      </div>
+
+      <style>{`
+        @keyframes pdfModalIn {
+          from { transform: scale(0.96) translateY(8px); opacity: 0; }
+          to   { transform: scale(1)    translateY(0);   opacity: 1; }
+        }
+      `}</style>
+    </>
   );
 }
