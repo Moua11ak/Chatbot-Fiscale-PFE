@@ -472,7 +472,7 @@ function Sidebar({
       <div className="mt-auto pt-3.5 border-t border-white/[0.08] flex flex-col gap-0.5">
         {!collapsed && (
           <>
-            <a href="#" className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[13px] text-white/78 hover:text-white hover:bg-white/[0.06] transition-colors">
+            <a href={`/aide?lang=${lang}`} className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[13px] text-white/78 hover:text-white hover:bg-white/[0.06] transition-colors">
               <HelpCircle size={15} strokeWidth={1.8} />
               <span>{isAr ? "مساعدة" : "Aide & FAQ"}</span>
             </a>
