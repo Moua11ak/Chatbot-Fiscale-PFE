@@ -625,6 +625,7 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
 function LogsTab({ logs, loading, onRefresh }: { logs: LogEntry[]; loading: boolean; onRefresh: () => void }) {
   const [annotating, setAnnotating]   = useState<number | null>(null);
   const [groundTruth, setGroundTruth] = useState("");
+  const [expandedId, setExpandedId]   = useState<number | null>(null);
 
   async function submit(logId: number) {
     if (!groundTruth.trim()) return;
@@ -691,7 +692,19 @@ function LogsTab({ logs, loading, onRefresh }: { logs: LogEntry[]; loading: bool
           {logs.map((log) => (
             <div key={log.id} className="px-6 py-4 hover:bg-grey-050 transition-colors">
               <div className="flex items-start gap-4">
-                <div className="flex-1 min-w-0 space-y-1">
+                <div
+                  className="flex-1 min-w-0 space-y-1 cursor-pointer select-none"
+                  onClick={() => {
+                    if (expandedId === log.id) {
+                      setExpandedId(null);
+                      setAnnotating(null);
+                    } else {
+                      setExpandedId(log.id);
+                      if (!log.is_golden) { setAnnotating(log.id); setGroundTruth(""); }
+                    }
+                  }}
+                  title={expandedId === log.id ? "Cliquer pour réduire" : "Cliquer pour lire la réponse complète"}
+                >
                   <div className="flex items-center gap-2 flex-wrap">
                     {log.is_golden && (
                       <span className="flex items-center gap-1 text-[11px] bg-gold-100 text-gold-900 border border-gold-300 rounded-full px-2 py-0.5 font-bold">
@@ -708,7 +721,12 @@ function LogsTab({ logs, loading, onRefresh }: { logs: LogEntry[]; loading: bool
                     </span>
                   </div>
                   <p className="text-[13px] font-semibold text-navy-900" dir="auto">{log.question}</p>
-                  <p className="text-[13px] text-grey-700 line-clamp-2 leading-relaxed">{log.answer}</p>
+                  <p className={clsx("text-[13px] text-grey-700 leading-relaxed", expandedId !== log.id && "line-clamp-2")}>
+                    {log.answer}
+                  </p>
+                  {expandedId !== log.id && (
+                    <p className="text-[11px] text-navy-600 font-semibold mt-0.5">Lire la suite →</p>
+                  )}
                   {log.ground_truth && (
                     <div className="bg-emerald-50 border border-emerald-100 rounded-lg px-3 py-2 mt-1">
                       <p className="text-[12px] text-emerald-800 leading-relaxed">
@@ -717,14 +735,6 @@ function LogsTab({ logs, loading, onRefresh }: { logs: LogEntry[]; loading: bool
                     </div>
                   )}
                 </div>
-                {!log.is_golden && annotating !== log.id && (
-                  <button
-                    onClick={() => { setAnnotating(log.id); setGroundTruth(""); }}
-                    className="text-[12px] font-semibold text-navy-700 hover:text-navy-800 border border-navy-200 hover:bg-navy-050 px-3 py-1.5 rounded-md flex-shrink-0 transition-colors"
-                  >
-                    Annoter
-                  </button>
-                )}
               </div>
 
               {annotating === log.id && (
