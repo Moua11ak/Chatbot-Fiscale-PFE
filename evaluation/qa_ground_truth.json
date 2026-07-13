@@ -1,0 +1,733 @@
+{
+  "metadata": {
+    "generated_at": "2026-07-08",
+    "generated_by": "Claude Sonnet 4.6 — lecture directe des fiches documentaires DGI",
+    "total_pairs": 65,
+    "sources": [
+      "data/raw/fr/enregistrement/",
+      "data/raw/fr/Taxes au profit des fonds spéciaux du Trésor/"
+    ],
+    "themes": ["enregistrement", "taxes_speciales"],
+    "langues": ["fr"],
+    "ragas_compatible": true,
+    "note": "Fichier pour évaluation de la GÉNÉRATION (qualité des réponses). Différent de ground_truth.json qui est pour l'évaluation du RETRIEVAL (chunk IDs). Chaque ground_truth est extrait directement des fiches documentaires DGI officielles."
+  },
+  "dataset": [
+
+    {
+      "id": "gt_001",
+      "question": "Quel est le délai légal pour procéder à l'enregistrement d'un acte en Tunisie ?",
+      "ground_truth": "Le délai légal pour l'enregistrement des actes en Tunisie est généralement de 60 jours à compter de la date de l'acte. Ce délai est prévu par le Code des Droits d'Enregistrement et de Timbre (CDET), promulgué par la loi n° 93-53 du 17 mai 1993.",
+      "source_file": "01 Les principes généraux de l'enregistrement.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "principes_generaux",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_002",
+      "question": "Qu'est-ce que le CDET et quand a-t-il été promulgué ?",
+      "ground_truth": "Le CDET (Code des Droits d'Enregistrement et de Timbre) est le texte législatif fondamental qui régit les droits d'enregistrement et de timbre en Tunisie. Il a été promulgué par la loi n° 93-53 du 17 mai 1993. Ce code fixe les tarifs, les délais, les procédures et les exonérations applicables à l'ensemble des actes soumis à la formalité de l'enregistrement.",
+      "source_file": "01 Les principes généraux de l'enregistrement.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "principes_generaux",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_003",
+      "question": "L'enregistrement d'un contrat de transfert de propriété d'un immeuble est-il conditionné par des obligations fiscales préalables du cédant ?",
+      "ground_truth": "Oui, conformément à l'article 11 de la loi de finances complémentaire 2014 (LFC 2014), l'enregistrement des contrats de transfert de propriété des immeubles ou des droits y relatifs, ainsi que des contrats de transfert de propriété des fonds de commerce, est subordonné au dépôt des déclarations fiscales exigibles au titre des trois dernières années. Cette condition s'applique au cédant.",
+      "source_file": "01 Les principes généraux de l'enregistrement.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "principes_generaux",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_004",
+      "question": "Quel est le taux du droit d'enregistrement proportionnel applicable aux ventes immobilières en Tunisie ?",
+      "ground_truth": "Les ventes immobilières en Tunisie sont soumises au droit d'enregistrement proportionnel au taux de 5% du prix de vente, conformément aux dispositions du Code des Droits d'Enregistrement et de Timbre (CDET). Ce taux s'applique sur le prix déclaré dans l'acte de vente.",
+      "source_file": "03 Régime d'enregistrement des ventes immobilières.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "ventes_immobilieres",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_005",
+      "question": "Qu'est-ce que le droit d'enregistrement complémentaire sur les ventes immobilières institué par la loi de finances 2017 ?",
+      "ground_truth": "L'article 29 de la loi des finances 2017 a instauré un droit d'enregistrement complémentaire sur les ventes d'immeubles dont la valeur est égale ou supérieure à cinq cent mille dinars (500 000 DT). Ce droit complémentaire s'applique également aux donations d'immeubles atteignant ce même seuil de valeur. La Note commune n° 5/2017 en commente les modalités d'application.",
+      "source_file": "03 Régime d'enregistrement des ventes immobilières.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "ventes_immobilieres",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_006",
+      "question": "Quel est le minimum de perception pour les droits d'enregistrement sur les ventes immobilières depuis la loi de finances 2017 ?",
+      "ground_truth": "Conformément à l'article 69 de la loi des finances 2017, le minimum de perception pour les droits d'enregistrement proportionnels et progressifs a été unifié à 40 dinars par acte. Ce montant a remplacé le minimum précédent de 20 dinars par page. Cette unification a été commentée par la Note commune n° 7/2017.",
+      "source_file": "03 Régime d'enregistrement des ventes immobilières.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "ventes_immobilieres",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_007",
+      "question": "Quels avantages fiscaux en matière d'enregistrement ont été accordés aux personnes non résidentes acquérant des immeubles en devises selon la loi de finances 2022 ?",
+      "ground_truth": "L'article 28 du décret-loi n° 2021-21 du 28 décembre 2021 portant loi de finances pour l'année 2022 a accordé aux personnes non résidentes le bénéfice de l'enregistrement au droit fixe pour leurs acquisitions réalisées en devises d'immeubles bâtis destinés à l'exercice d'une activité économique. La Note commune n° 7/2022 commente ces nouvelles dispositions.",
+      "source_file": "03 Régime d'enregistrement des ventes immobilières.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "ventes_immobilieres",
+      "langue": "fr",
+      "difficulty": "hard"
+    },
+
+    {
+      "id": "gt_008",
+      "question": "Quel est le taux du droit d'inscription foncière applicable aux prêts assortis de sûretés hypothécaires ?",
+      "ground_truth": "Les contrats de prêts assortis de sûretés hypothécaires ou de privilège relatifs à des immeubles immatriculés foncier sont soumis, en sus du droit d'enregistrement fixe, au droit d'inscription foncière au taux de 0,2% de la valeur du droit réel concerné. Ce droit s'applique à la fois à la constitution et à la radiation des hypothèques résultant d'un prêt.",
+      "source_file": "09 Droits d'enregistrement dus sur les hypothèques et prêts immobiliers.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "hypotheques",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_009",
+      "question": "Quel est le droit fixe d'enregistrement applicable aux contrats de prêts hypothécaires depuis la loi de finances 2018 ?",
+      "ground_truth": "Depuis la révision opérée par l'article 50 de la loi de finances 2018, le droit d'enregistrement fixe applicable aux contrats de prêts assortis d'hypothèques est de 25 dinars par page et par copie. Ce montant avait été précédemment fixé à 20 dinars par page.",
+      "source_file": "09 Droits d'enregistrement dus sur les hypothèques et prêts immobiliers.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "hypotheques",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_010",
+      "question": "Quelles opérations relatives aux hypothèques sont soumises au droit d'inscription proportionnel de 0,2% ?",
+      "ground_truth": "Sont soumises au droit d'inscription proportionnel de 0,2% les opérations suivantes : (1) la constitution des hypothèques ou des privilèges résultant d'un prêt, et (2) la radiation des hypothèques ou des privilèges (contrats de mainlevée sur hypothèques, jugement de radiation de l'hypothèque). En revanche, les actes de modification portant prorogation de la durée de l'hypothèque ou son rééchelonnement ne sont pas soumis à ce droit proportionnel.",
+      "source_file": "09 Droits d'enregistrement dus sur les hypothèques et prêts immobiliers.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "hypotheques",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_011",
+      "question": "Un acte de prorogation de la durée d'une hypothèque est-il soumis au droit d'inscription proportionnel de 0,2% ?",
+      "ground_truth": "Non. Les actes de modification portant prorogation de la durée de l'hypothèque ou son rééchelonnement ne sont pas soumis au droit d'inscription proportionnel de 0,2%. Seules la constitution initiale et la radiation des hypothèques ou privilèges résultant d'un prêt sont soumises à ce droit proportionnel.",
+      "source_file": "09 Droits d'enregistrement dus sur les hypothèques et prêts immobiliers.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "hypotheques",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_012",
+      "question": "Comment est défini le leasing selon la législation tunisienne ?",
+      "ground_truth": "Selon l'article 1er de la loi n° 94-89 du 26 juillet 1994 relative au leasing, le leasing est défini comme l'opération de location d'équipements, de matériels ou d'immeubles achetés ou construits par le bailleur, destinés à l'utilisation dans les activités économiques. Le preneur peut acquérir le bien à la fin de la période de location financière, ou même avant, à travers le paiement du prix consenti qui prend en compte les sommes déjà versées au titre de la location. Le leasing est considéré comme une forme de crédit.",
+      "source_file": "12 Régime d'enregistrement des opérations de leasing.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "leasing",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_013",
+      "question": "Quel droit d'enregistrement s'applique à l'acquisition d'un immeuble par une société de leasing ?",
+      "ground_truth": "Le contrat d'acquisition d'un immeuble par une société de leasing est soumis, en principe, au droit proportionnel d'enregistrement dû sur les ventes immobilières, soit 5%. Toutefois, ces contrats peuvent bénéficier des avantages fiscaux prévus par la législation en vigueur, notamment l'enregistrement au droit fixe des acquisitions d'immeubles auprès d'un promoteur immobilier agréé, conformément à l'article 5 de la loi n° 94-90 telle que modifiée par l'article 19 de la loi de finances 2002.",
+      "source_file": "12 Régime d'enregistrement des opérations de leasing.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "leasing",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_014",
+      "question": "Quel droit d'enregistrement s'applique au contrat de leasing lui-même (hors acquisition de l'immeuble) ?",
+      "ground_truth": "Les contrats de leasing remplissant toutes les conditions légales sont enregistrés au droit fixe des actes innommés de 30 dinars par page et par copie, conformément au n° 22 de l'article 23 du CDET tel que révisé par l'article 53 de la loi de finances pour l'année 2022. La Note commune n° 6/2002 et la Note commune n° 7/2022 commentent le régime d'enregistrement applicable aux opérations de leasing.",
+      "source_file": "12 Régime d'enregistrement des opérations de leasing.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "leasing",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_015",
+      "question": "Quels sont les trois types de contrats pouvant découler d'une opération de leasing immobilier ?",
+      "ground_truth": "Une opération de leasing immobilier peut donner lieu à trois types de contrats distincts : (1) le contrat d'achat de l'immeuble par la société de leasing auprès du vendeur initial, (2) le contrat de leasing conclu entre la société de leasing (bailleur) et le preneur, et (3) le contrat de transmission de l'immeuble au preneur, soit pendant la période de leasing, soit à son terme lors de la levée de l'option d'achat.",
+      "source_file": "12 Régime d'enregistrement des opérations de leasing.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "leasing",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_016",
+      "question": "Quel est le taux du droit d'enregistrement sur la cession d'un fonds de commerce ?",
+      "ground_truth": "Les actes de vente de fonds de commerce ou de clientèle sont soumis à un droit d'enregistrement de 2,5% du prix de vente, conformément au n° 13 de l'article 20 du Code des droits d'enregistrement et de timbre. Ce droit est exigible dans un délai de 60 jours à compter de la date de l'acte.",
+      "source_file": "10 Les contrats relatifs au fonds de commerce.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "fonds_de_commerce",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_017",
+      "question": "Sur quelle base est calculé le droit d'enregistrement dû sur la vente d'un fonds de commerce ?",
+      "ground_truth": "Le droit d'enregistrement dû sur la vente d'un fonds de commerce est calculé sur le prix de vente de la clientèle, de l'achalandage, de la cession du droit au bail et des objets mobiliers. La base comprend également les éléments incorporels tels que l'enseigne, le nom commercial, les brevets d'invention et les marques de fabrique, dessins et modèles.",
+      "source_file": "10 Les contrats relatifs au fonds de commerce.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "fonds_de_commerce",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_018",
+      "question": "Qui peut rédiger les actes relatifs à la cession d'un fonds de commerce en Tunisie ?",
+      "ground_truth": "Conformément aux dispositions légales en vigueur, les actes relatifs au fonds de commerce — notamment les actes de cession — doivent être rédigés exclusivement par des avocats en exercice non stagiaires.",
+      "source_file": "10 Les contrats relatifs au fonds de commerce.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "fonds_de_commerce",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_019",
+      "question": "Les successions sont-elles soumises aux droits d'enregistrement en Tunisie et selon quel tarif ?",
+      "ground_truth": "Oui, les successions sont considérées comme des mutations à titre gratuit par décès et sont soumises au droit de mutation par décès selon un tarif progressif. Ce tarif varie selon le degré de parenté entre les ayants droit et le défunt, et s'applique à l'ensemble des biens transmis, quelle que soit leur nature (immeubles, meubles, fonds de commerce...).",
+      "source_file": "15 Les mutations à titre gratuit  les successions.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "successions",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_020",
+      "question": "L'habitation principale du défunt est-elle exonérée du droit de mutation par décès en Tunisie ?",
+      "ground_truth": "Oui, l'habitation principale du défunt est exonérée du droit de mutation par décès pour les mutations en ligne directe ou entre époux, à condition que les héritiers produisent une attestation délivrée par le gouverneur ou le président de la commune certifiant que l'immeuble constituait l'habitation principale du défunt. Cette exonération est accordée dans la limite de 1 000 m².",
+      "source_file": "15 Les mutations à titre gratuit  les successions.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "successions",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_021",
+      "question": "Sous quelles conditions les immeubles agricoles transmis par succession sont-ils exonérés du droit de mutation par décès ?",
+      "ground_truth": "Les immeubles agricoles sont exonérés du droit de mutation par décès à condition que les héritiers s'engagent à maintenir la propriété agricole en copropriété et à l'exploiter collectivement pendant une période d'au moins 15 ans à compter de la date de la transmission.",
+      "source_file": "15 Les mutations à titre gratuit  les successions.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "successions",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_022",
+      "question": "Sous quelles conditions une entreprise transmise par succession bénéficie-t-elle de l'exonération du droit de mutation par décès ?",
+      "ground_truth": "Les immeubles et meubles exploités au sein d'une entreprise constituant une unité économique indépendante sont exonérés du droit de succession à deux conditions cumulatives : (1) l'exploitation de l'entreprise doit continuer pendant 3 ans à partir du 1er janvier de l'année qui suit l'année de la transmission, et (2) les éléments d'actifs transmis doivent être inscrits à l'actif du bilan de l'entreprise à la date du décès.",
+      "source_file": "15 Les mutations à titre gratuit  les successions.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "successions",
+      "langue": "fr",
+      "difficulty": "hard"
+    },
+
+    {
+      "id": "gt_023",
+      "question": "Quelle est la condition relative à la participation du dirigeant décédé pour que les parts sociales transmises bénéficient de l'exonération du droit de succession ?",
+      "ground_truth": "Pour que les actions et parts sociales transmises par décès du dirigeant bénéficient de l'exonération, le dirigeant décédé doit avoir possédé des participations supérieures à 50% du capital de l'entreprise qu'il dirigeait à la date du décès. De plus, les héritiers et légataires doivent s'engager à continuer l'exploitation de l'entreprise pendant 3 ans à partir du 1er janvier de l'année qui suit l'année du décès.",
+      "source_file": "15 Les mutations à titre gratuit  les successions.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "successions",
+      "langue": "fr",
+      "difficulty": "hard"
+    },
+
+    {
+      "id": "gt_024",
+      "question": "Comment le Code de statut personnel tunisien définit-il la donation ?",
+      "ground_truth": "L'article 200 du Code de statut personnel tunisien définit la donation comme « un contrat par lequel une personne transfère à une autre personne et à titre gratuit la propriété d'un bien ». Le donateur peut, sans perdre son intention libérale, imposer au donataire l'obligation d'accomplir une prestation déterminée ; l'acte est alors qualifié de donation avec charge.",
+      "source_file": "16 Les mutations à titre gratuit  les donations.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "donations",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_025",
+      "question": "La donation d'un immeuble doit-elle être établie par acte authentique en Tunisie ?",
+      "ground_truth": "Oui, conformément à l'article 204 du Code de statut personnel tunisien, « pour être valable, toute donation doit être passée par acte authentique ». De plus, les donations portant sur des meubles ou des immeubles sont soumises obligatoirement à la formalité de l'enregistrement, conformément aux dispositions législatives en vigueur.",
+      "source_file": "16 Les mutations à titre gratuit  les donations.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "donations",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_026",
+      "question": "Les donations entre ascendants et descendants et entre époux sont-elles soumises au droit d'enregistrement proportionnel en Tunisie ?",
+      "ground_truth": "Non. Conformément à la loi n° 2006-69 du 28 octobre 2006, les donations entre ascendants et descendants et entre époux sont exonérées du droit d'enregistrement proportionnel. Toutefois, l'article 29 de la loi des finances 2017 a instauré un droit d'enregistrement complémentaire pour les donations d'immeubles dont la valeur est égale ou supérieure à 500 000 dinars. La Note commune n° 23/2007 et la Note commune n° 6/2018 commentent ces dispositions.",
+      "source_file": "16 Les mutations à titre gratuit  les donations.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "donations",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_027",
+      "question": "Quelles sont les deux conditions de résidence en Tunisie pour que les droits d'enregistrement sur les donations couvrent également les biens situés à l'étranger ?",
+      "ground_truth": "Est considéré résident en Tunisie pour la perception des droits d'enregistrement sur les donations : (A) la personne qui dispose d'une habitation principale en Tunisie, ou (B) la personne qui séjourne en Tunisie de façon continue ou discontinue pendant une période d'au moins 183 jours durant les 365 jours précédant la date de la conclusion de la donation. Dans les deux cas, les biens situés à l'étranger ne sont inclus dans l'assiette que s'ils n'ont pas déjà été soumis aux droits d'enregistrement dans le pays où ils sont situés.",
+      "source_file": "16 Les mutations à titre gratuit  les donations.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "donations",
+      "langue": "fr",
+      "difficulty": "hard"
+    },
+
+    {
+      "id": "gt_028",
+      "question": "Quel est le délai pour enregistrer un acte de constitution de société en Tunisie ?",
+      "ground_truth": "Le droit d'enregistrement sur les actes de constitution de sociétés est exigible dans le délai de 60 jours à compter de la date de l'acte. L'acte constitutif est représenté par les statuts pour les SARL et SUARL, ou par le procès-verbal de l'assemblée générale constitutive pour les sociétés de capitaux (SA et sociétés en commandites par actions).",
+      "source_file": "21 Régime d'enregistrement des Constitutions des sociétés.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "societes",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_029",
+      "question": "Les apports en numéraire lors de la constitution d'une société sont-ils soumis à l'enregistrement obligatoire ?",
+      "ground_truth": "Non. Les apports en numéraire lors de la constitution d'une société, ainsi que les apports de fonds de commerce ne comportant pas obligation, libération ou transmission entre les associés, ne sont pas soumis obligatoirement à la formalité de l'enregistrement, conformément aux dispositions du Code des droits d'enregistrement et de timbre.",
+      "source_file": "21 Régime d'enregistrement des Constitutions des sociétés.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "societes",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_030",
+      "question": "La loi de finances 2022 a-t-elle exonéré les actes de constitution de sociétés de la formalité de l'enregistrement ?",
+      "ground_truth": "Oui. L'article 42 de la loi de finances pour l'année 2022 a accordé une exonération de la formalité de l'enregistrement pour les actes de constitution de sociétés ou de groupements d'intérêt économique (GIE). L'article 53 de la même loi a par ailleurs procédé à une révision du tarif des droits fixes d'enregistrement. La Note commune n° 7/2022 commente l'ensemble de ces dispositions.",
+      "source_file": "21 Régime d'enregistrement des Constitutions des sociétés.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "societes",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_031",
+      "question": "Quelles sont les trois formes d'apports lors de la constitution d'une société en Tunisie ?",
+      "ground_truth": "Lors de la constitution d'une société, les apports des associés peuvent revêtir trois formes : (1) les apports en numéraire (نقدا) — sommes d'argent, (2) les apports en nature (عينا) — biens meubles ou immeubles apportés à la société, et (3) les apports en industrie (عملا) — engagement d'un associé de mettre ses compétences ou son travail au service de la société pendant une durée déterminée, en contrepartie d'une part dans les bénéfices. Ces apports peuvent être purs et simples ou à titre onéreux, avec des régimes fiscaux différents.",
+      "source_file": "21 Régime d'enregistrement des Constitutions des sociétés.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "societes",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_032",
+      "question": "Quels textes régissent le régime fiscal du leasing en Tunisie ?",
+      "ground_truth": "Le régime fiscal du leasing en Tunisie est régi principalement par : la loi n° 94-89 du 26 juillet 1994 relative au leasing (définition et cadre général), la loi n° 94-90 du 26 juillet 1994 portant dispositions fiscales relatives au leasing (modifiée par la loi de finances 2002), et la loi n° 2007-70 du 27 décembre 2007 (LF 2008) qui a clarifié les règles d'imposition à la TVA. Les Notes communes nc11/2001, nc6/2002, nc22/2008 et nc24/2008 complètent le dispositif doctrinal.",
+      "source_file": "37 Régime fiscal du leasing.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "leasing_fiscal",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_033",
+      "question": "Qu'est-ce que le FODEC et quels secteurs couvre-t-il ?",
+      "ground_truth": "Le FODEC (Fonds de Développement de la Compétitivité) est un fonds spécial du Trésor destiné à financer le développement de la compétitivité dans les secteurs industriel, de services et de l'artisanat. Il a été institué par les articles 36 à 38 de la loi n° 99-101 du 31 décembre 1999 portant loi de finances pour l'année 2000. Ses ressources proviennent notamment d'une taxe professionnelle au taux de 1% sur les produits industriels dont la liste est fixée par décret.",
+      "source_file": "FODEC.pdf",
+      "theme": "taxes_speciales",
+      "sous_theme": "FODEC",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_034",
+      "question": "Quel est le taux de la taxe professionnelle au profit du FODEC ?",
+      "ground_truth": "La taxe professionnelle au profit du Fonds de Développement de la Compétitivité (FODEC) est fixée au taux de 1% pour les produits industriels concernés. La liste des produits soumis à ce taux a été fixée par la Note commune n° 23/2000 et mise à jour par la Note commune n° 21/2010, puis par le décret n° 2012-435 du 26 mai 2012 modifiant le décret n° 2000-634 du 13 mars 2000.",
+      "source_file": "FODEC.pdf",
+      "theme": "taxes_speciales",
+      "sous_theme": "FODEC",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_035",
+      "question": "Les acquisitions financées par des dons dans le cadre de la coopération internationale sont-elles soumises à la taxe FODEC ?",
+      "ground_truth": "Non. Conformément à l'article 28 de la loi de finances 2020, les acquisitions financées par des dons dans le cadre de la coopération internationale bénéficient de la suspension de la taxe FODEC. Cette disposition a été précisée par la Note commune 2/2020 et élargie par l'article 37 du décret-loi n° 2021-21 (LF 2022) qui étend les avantages fiscaux aux dons accordés à l'État, aux collectivités locales et aux établissements publics.",
+      "source_file": "FODEC.pdf",
+      "theme": "taxes_speciales",
+      "sous_theme": "FODEC",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_036",
+      "question": "Qu'est-ce que le FODET et quelles sont ses sources de financement principales ?",
+      "ground_truth": "Le FODET (Fonds de Développement dans le Secteur du Tourisme) est un fonds spécial du Trésor destiné au développement du secteur touristique tunisien. Il est alimenté notamment par : une taxe sur les vols internationaux (décret n° 2013-3777 du 27 septembre 2013), une taxe sur les voyages maritimes internationaux (décret gouvernemental n° 2017-368 du 15 mars 2017), et une taxe d'entrée instaurée par l'article 81 de la LF 2016 et élargie par l'article 52 de la LF 2017. Il a été créé par les articles 58 à 60 de la loi n° 95-109 du 25 décembre 1995 (LF 1996).",
+      "source_file": "FODET.pdf",
+      "theme": "taxes_speciales",
+      "sous_theme": "FODET",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_037",
+      "question": "Qu'est-ce que le FOPROLOS et qui est assujetti à cette contribution ?",
+      "ground_truth": "Le FOPROLOS (Fonds de Promotion des Logements pour les Salariés) est un fonds créé par la loi n° 77-54 du 3 août 1977, destiné à financer la promotion des logements au profit des salariés. La contribution est à la charge de tout employeur public ou privé exerçant en Tunisie, à l'exclusion des exploitants agricoles privés (personnes physiques ou morales exerçant exclusivement une activité agricole ou de pêche, dont la contribution de l'État dans le capital est inférieure à 50%).",
+      "source_file": "FOPROLOS.pdf",
+      "theme": "taxes_speciales",
+      "sous_theme": "FOPROLOS",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_038",
+      "question": "Quelles entreprises sont exonérées de la contribution au FOPROLOS ?",
+      "ground_truth": "Sont exonérées de la contribution au FOPROLOS : (1) les entreprises totalement exportatrices, (2) les entreprises opérant dans les parcs d'activités économiques (zones franches économiques), (3) les sociétés de commerce international totalement exportatrices, et (4) les entreprises bénéficiaires des avantages du développement régional. Ces exonérations ont été confirmées et étendues par l'article 7 de la loi n° 2017-8 du 14 février 2017 portant refonte du dispositif des avantages fiscaux.",
+      "source_file": "FOPROLOS.pdf",
+      "theme": "taxes_speciales",
+      "sous_theme": "FOPROLOS",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_039",
+      "question": "Les exploitants agricoles privés sont-ils soumis à la contribution au FOPROLOS ?",
+      "ground_truth": "Non. Les exploitants agricoles privés sont exclus du champ d'application de la contribution au FOPROLOS. Sont considérés exploitants agricoles privés les personnes physiques et les personnes morales exerçant exclusivement une activité agricole ou de pêche, et dont la contribution de l'État dans le capital, directement ou indirectement, est inférieure à 50%.",
+      "source_file": "FOPROLOS.pdf",
+      "theme": "taxes_speciales",
+      "sous_theme": "FOPROLOS",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_040",
+      "question": "Qu'est-ce que la Taxe de Formation Professionnelle (TFP) et sur quelle base légale repose-t-elle ?",
+      "ground_truth": "La Taxe de Formation Professionnelle (TFP) est une taxe parafiscale destinée au financement de la formation professionnelle en Tunisie. Elle repose sur les articles 338 et 364 du Code du travail et la loi de finances pour l'année 1989 (loi n° 145/1988 du 31 décembre 1988). Les modalités de l'avance sur TFP et des droits de tirage sont fixées par le décret n° 2009-292 du 2 février 2009, modifié par le décret n° 2014-40 du 9 janvier 2014.",
+      "source_file": "TFP.pdf",
+      "theme": "taxes_speciales",
+      "sous_theme": "TFP",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_041",
+      "question": "Les entreprises totalement exportatrices sont-elles exonérées de la TFP ?",
+      "ground_truth": "Oui. Conformément à l'article 8 de la loi n° 2017-8 du 14 février 2017 portant refonte du dispositif des avantages fiscaux, les entreprises totalement exportatrices et les entreprises établies dans les parcs d'activités économiques sont exonérées de la Taxe de Formation Professionnelle (TFP). Cette exonération est également accordée aux établissements de santé prêtant la totalité de leurs services au profit de non-résidents, conformément à l'article 4 de la loi n° 2001-94.",
+      "source_file": "TFP.pdf",
+      "theme": "taxes_speciales",
+      "sous_theme": "TFP",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_042",
+      "question": "Qu'est-ce que l'avance sur la Taxe de Formation Professionnelle (TFP) et comment fonctionne-t-elle ?",
+      "ground_truth": "L'avance sur TFP est un mécanisme permettant aux entreprises de récupérer une partie de la taxe versée sous forme de droits de tirage utilisables pour financer des activités de formation professionnelle de leurs salariés. Les modalités sont fixées par le décret n° 2009-292 du 2 février 2009 et l'arrêté conjoint du ministre des finances et du ministre de l'emploi du 10 février 2009. L'article 27 de la loi de finances 2015 a amélioré les conditions d'accès à cette avance.",
+      "source_file": "TFP.pdf",
+      "theme": "taxes_speciales",
+      "sous_theme": "TFP",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_043",
+      "question": "Qu'est-ce que la Taxe pour la Protection de l'Environnement (TPE) et quand a-t-elle été instituée ?",
+      "ground_truth": "La Taxe pour la Protection de l'Environnement (TPE) est une taxe parafiscale instituée par les articles 58 à 60 de la loi de finances pour l'année 2003 (loi n° 2002-101 du 17 décembre 2002), pour financer les actions de protection de l'environnement et les ressources du fonds de dépollution. Son champ d'application a été progressivement élargi par les lois de finances ultérieures. La loi de finances 2022 (articles 32 et 73 du décret-loi n° 2021-21) a modifié le taux de la taxe.",
+      "source_file": "TPE.pdf",
+      "theme": "taxes_speciales",
+      "sous_theme": "TPE",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_044",
+      "question": "Les exportations de produits soumis à la TPE sont-elles exonérées de cette taxe ?",
+      "ground_truth": "Oui. Conformément à la Note commune n° 33/2003, les opérations d'exportation des produits soumis à la Taxe pour la Protection de l'Environnement (TPE) sont exonérées de ladite taxe. Cette exonération à l'exportation est un principe général applicable aux taxes parafiscales en Tunisie.",
+      "source_file": "TPE.pdf",
+      "theme": "taxes_speciales",
+      "sous_theme": "TPE",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_045",
+      "question": "Comment est calculée la taxe au profit du Fonds national de l'amélioration de l'habitat et qui en est redevable ?",
+      "ground_truth": "La taxe au profit du Fonds national de l'amélioration de l'habitat est calculée au taux de 4% de l'assiette de la taxe sur les immeubles bâtis. Elle est due sur les immeubles bâtis destinés à l'habitation et supportée par les mêmes redevables que la taxe sur les immeubles bâtis. Les règles de recouvrement, contrôle, contentieux, sanctions et prescription sont identiques à celles applicables à la taxe sur les immeubles bâtis.",
+      "source_file": "Fonds  national d'amélioration de l'habitat.pdf",
+      "theme": "taxes_speciales",
+      "sous_theme": "fonds_amelioration_habitat",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_046",
+      "question": "Quel est le texte légal qui a créé la taxe au profit du Fonds national de l'amélioration de l'habitat ?",
+      "ground_truth": "La taxe au profit du Fonds national de l'amélioration de l'habitat a été créée par les articles 11 à 17 de la loi n° 2004-90 du 31 décembre 2004 portant loi de finances pour l'année 2005.",
+      "source_file": "Fonds  national d'amélioration de l'habitat.pdf",
+      "theme": "taxes_speciales",
+      "sous_theme": "fonds_amelioration_habitat",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_047",
+      "question": "Quel est le taux de la taxe à l'exportation des dattes au profit du Fonds de promotion de la qualité des dattes ?",
+      "ground_truth": "La taxe au profit du Fonds de promotion de la qualité des dattes est due à l'exportation des dattes au taux de 1% de la valeur en douane à l'exportation. Elle a été instituée par les articles 24 à 26 de la loi n° 2007-70 du 27 décembre 2007 portant loi de finances pour l'année 2008. Les règles de recouvrement, de contrôle et de contentieux sont les mêmes que celles applicables aux droits de douane.",
+      "source_file": "Fonds de promotion de la qualité des dattes.pdf",
+      "theme": "taxes_speciales",
+      "sous_theme": "taxes_exportation",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_048",
+      "question": "Qu'est-ce que l'huile d'olive non conditionnée au sens de la taxe à l'exportation et quel est le taux applicable ?",
+      "ground_truth": "Au sens de la taxe à l'exportation au profit du Fonds de promotion de l'huile d'olive conditionnée, est considérée huile d'olive non conditionnée l'huile d'olive exportée dans des conteneurs dont la contenance est supérieure à 5 litres. La taxe est due au taux de 0,5% de la valeur en douane à l'exportation, conformément aux articles 37 à 39 de la loi n° 2005-106 du 19 décembre 2005 portant loi de finances pour l'année 2006.",
+      "source_file": "Fonds de promotion de l'huile d'olive conditionnée.pdf",
+      "theme": "taxes_speciales",
+      "sous_theme": "taxes_exportation",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_049",
+      "question": "Quels spectacles sont soumis à la taxe au profit du Fonds de soutien de la couverture sociale des artistes et qui en est redevable ?",
+      "ground_truth": "La taxe sur le prix des billets d'entrée est due sur les spectacles de musique, de chant, de théâtre, de danse et de cirque, qu'ils soient permanents ou occasionnels. Tous les organisateurs de spectacles sont assujettis : personnes physiques, personnes morales, organisations et festivals. Cette taxe a été instituée par les articles 37 à 40 de la loi n° 2002-101 du 17 décembre 2002 portant loi de finances pour l'année 2003, et commentée par la Note commune n° 21/2003.",
+      "source_file": "Fonds de soutien de la couverture sociale des artistes.pdf",
+      "theme": "taxes_speciales",
+      "sous_theme": "taxes_culturelles",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_050",
+      "question": "Qu'est-ce que le Fonds de transition énergétique en Tunisie et depuis quand existe-t-il ?",
+      "ground_truth": "Le Fonds de transition énergétique est un fonds spécial du Trésor créé par les articles 67 et 68 de la loi de finances pour l'année 2014, en remplacement du fonds de maîtrise de l'énergie (loi n° 2005-82 du 15 août 2005). Il est alimenté notamment par une taxe sur les lampes et tubes, dont le taux a été révisé par les décrets n° 2007-4193, n° 2008-3210 et n° 2010-904. Les acquisitions financées par des dons dans le cadre de la coopération internationale bénéficient de la suspension de la taxe (article 28 de la LF 2020).",
+      "source_file": "Fond de transition énergitique.pdf",
+      "theme": "taxes_speciales",
+      "sous_theme": "fonds_energie",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_051",
+      "question": "Quel est le régime d'enregistrement applicable aux locations d'immeubles et de fonds de commerce en Tunisie ?",
+      "ground_truth": "Conformément aux dispositions du CDET (n° 13 et 14 de l'article 20), les baux d'immeubles et de fonds de commerce sont soumis à la formalité de l'enregistrement. Les droits d'enregistrement sont calculés sur le montant du loyer selon les tarifs du CDET. La loi n° 77-37 du 25 mai 1977 réglant les rapports entre bailleurs et locataires en matière de renouvellement des baux commerciaux constitue un texte de référence complémentaire.",
+      "source_file": "11 Droits d'enregistrement dus sur les Locations d'immeubles et de fonds de commerce.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "locations",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_052",
+      "question": "Quel est le régime fiscal applicable aux opérations de fusion et de scission totale de sociétés en Tunisie en matière d'enregistrement ?",
+      "ground_truth": "Les actes de fusion et de scission de sociétés font l'objet d'un régime d'enregistrement spécifique prévu par le CDET (fiche n° 25) et la loi de finances pour l'année 2022. Les actes de fusion bénéficient de dispositions fiscales de faveur en matière d'enregistrement. La fiche documentaire n° 38 traite également du régime fiscal des opérations de fusion et de scission totale (IS, TVA), avec des avantages prévus pour encourager les restructurations d'entreprises.",
+      "source_file": "25 Régime d'enregistrement de fusion des scissions des sociétés.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "societes",
+      "langue": "fr",
+      "difficulty": "hard"
+    },
+
+    {
+      "id": "gt_053",
+      "question": "Quel est le régime d'enregistrement des actes des notaires en Tunisie ?",
+      "ground_truth": "Les actes passés par les notaires (actes authentiques notariaux) sont soumis obligatoirement à la formalité de l'enregistrement conformément aux dispositions du CDET (fiche n° 34). Les notaires sont responsables de la collecte et du versement des droits d'enregistrement pour les actes qu'ils instrumentent. Selon l'article 69 de la LF 2017, les procédures d'enregistrement des jugements et arrêts ont été simplifiées.",
+      "source_file": "34 Régime d'enregistrement des actes des notaires.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "actes_notaries",
+      "langue": "fr",
+      "difficulty": "easy"
+    },
+
+    {
+      "id": "gt_054",
+      "question": "Quel est le régime d'enregistrement de la cession à titre onéreux de droits sociaux (parts de sociétés) en Tunisie ?",
+      "ground_truth": "La cession à titre onéreux de droits sociaux (parts dans des SARL ou actions de SA) est soumise aux droits d'enregistrement conformément aux dispositions du CDET (fiche n° 23). Les actes de cession de droits sociaux doivent être enregistrés dans le délai légal de 60 jours à compter de la date de l'acte. Le droit d'enregistrement est calculé sur le prix de cession selon les tarifs prévus par le CDET.",
+      "source_file": "23 Régime d'enregistrement des cessions a titre onéreux de droits sociaux.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "societes",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_055",
+      "question": "Quels sont les avantages fiscaux accordés aux acquisitions d'immeubles par les entreprises totalement exportatrices en matière d'enregistrement ?",
+      "ground_truth": "Conformément à l'article 6 de la loi n° 2016-71 relative à l'investissement et à ses textes d'application, les entreprises totalement exportatrices et les entreprises implantées dans les zones de développement régional bénéficient d'avantages en matière d'enregistrement, notamment l'application du droit fixe sur certaines acquisitions immobilières réalisées dans le cadre de leur activité professionnelle, au lieu du droit proportionnel de 5%.",
+      "source_file": "03 Régime d'enregistrement des ventes immobilières.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "ventes_immobilieres",
+      "langue": "fr",
+      "difficulty": "hard"
+    },
+
+    {
+      "id": "gt_056",
+      "question": "Quel est le régime d'enregistrement des actes de dissolution de sociétés en Tunisie ?",
+      "ground_truth": "Le régime d'enregistrement des actes relatifs à la dissolution des sociétés est prévu par la fiche documentaire n° 26 du CDET. Les actes constatant la dissolution d'une société doivent être enregistrés dans le délai légal. Selon la nature des opérations réalisées lors de la liquidation (partage de boni, cession d'actifs...), différents droits d'enregistrement peuvent s'appliquer conformément aux dispositions du CDET.",
+      "source_file": "26 Régime d'enregistrement des actes relatifs a la dissolution des sociétés.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "societes",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_057",
+      "question": "Quel est le régime d'enregistrement des marchés et concessions publics en Tunisie ?",
+      "ground_truth": "Les marchés et concessions conclus avec les administrations et entreprises publiques tunisiennes sont soumis à la formalité de l'enregistrement conformément aux dispositions du CDET (fiche n° 29). La loi de finances 2018 (article 33) a précisé le régime fiscal applicable aux conventions synallagmatiques à titre onéreux similaires aux marchés et aux concessions, en clarifiant les règles de calcul et d'application des droits dus.",
+      "source_file": "29 Marchés et concessions.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "marches_concessions",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_058",
+      "question": "Quel est le régime d'enregistrement des actes de résiliation de contrats en Tunisie ?",
+      "ground_truth": "Les actes de résiliation de contrats sont soumis à la formalité de l'enregistrement conformément aux dispositions du CDET (fiche n° 33). En règle générale, la résiliation d'un contrat précédemment enregistré doit elle-même être enregistrée dans le délai légal de 60 jours. Les droits d'enregistrement dus dépendent de la nature du contrat résilié et des conditions de la résiliation (amiable ou judiciaire).",
+      "source_file": "33 Régime d'enregistrement des actes de résiliation des contrats.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "actes_divers",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_059",
+      "question": "Quel est le régime d'enregistrement des jugements et arrêts portant condamnation ou liquidation en Tunisie ?",
+      "ground_truth": "Conformément aux dispositions du CDET (fiche n° 28) et à l'article 31 de la loi de finances pour l'année 2017, les jugements et arrêts portant condamnation ou liquidation sont soumis à la formalité de l'enregistrement dans un délai légal à compter de leur date. La LF 2017 a simplifié les procédures d'enregistrement des décisions judiciaires et unifié le minimum de perception à 40 dinars par acte. La Note commune n° 7/2017 commente ces mesures de simplification.",
+      "source_file": "28 Droits d'enregistrement dus sur les jugements et arrêts portant condamnation ou liquidation.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "jugements",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_060",
+      "question": "Qu'est-ce que l'encouragement du tourisme de résidence en Tunisie et quel est son traitement fiscal en matière d'enregistrement depuis 2022 ?",
+      "ground_truth": "L'encouragement du tourisme de résidence consiste à attirer les non-résidents à acquérir des biens immobiliers en Tunisie. Selon la loi de finances 2022 (article 28 du décret-loi n° 2021-21), les personnes non résidentes réalisant des acquisitions en devises d'immeubles bâtis à usage d'habitation ou destinés à l'exercice d'une activité économique bénéficient de l'enregistrement au droit fixe. La Note commune n° 7/2022 commente ces nouvelles dispositions d'encouragement.",
+      "source_file": "08 ENCOURAGEMENT DU TOURISME DE RESIDENCE EN TUNISIE.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "non_residents",
+      "langue": "fr",
+      "difficulty": "hard"
+    },
+
+    {
+      "id": "gt_061",
+      "question": "Quel est le régime d'enregistrement des actes de remembrement de la propriété foncière rurale ?",
+      "ground_truth": "Le remembrement de la propriété foncière rurale vise à regrouper des parcelles agricoles dispersées pour former des exploitations plus rationnelles. Les actes relatifs à ces opérations de remembrement bénéficient d'un régime fiscal de faveur prévu par la fiche documentaire n° 13 du CDET, comportant généralement des tarifs réduits ou des exonérations afin d'encourager la restructuration foncière dans le secteur agricole tunisien.",
+      "source_file": "13 Régime d'enregistrement des opérations de remembrement de la propriété foncière rurale.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "foncier_rural",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_062",
+      "question": "Quel est le régime d'enregistrement des transmissions d'entreprises en Tunisie ?",
+      "ground_truth": "Le régime d'enregistrement des transmissions d'entreprises est régi par la fiche documentaire n° 24 du CDET. Les opérations de transmission à titre onéreux ou gratuit bénéficient de régimes de faveur pour faciliter la continuité de l'exploitation. L'enregistrement de la transmission est subordonné au dépôt des déclarations fiscales des trois dernières années du cédant, conformément à l'article 11 de la LFC 2014.",
+      "source_file": "24 Régime d'enregistrement des transmissions des entreprises.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "transmissions_entreprises",
+      "langue": "fr",
+      "difficulty": "hard"
+    },
+
+    {
+      "id": "gt_063",
+      "question": "Quel est l'objet du droit de conservation de la propriété foncière en Tunisie et à quel taux est-il appliqué pour les hypothèques ?",
+      "ground_truth": "Le droit de conservation de la propriété foncière est un droit perçu lors de l'inscription ou de la radiation d'actes relatifs à des immeubles immatriculés sur le registre foncier. Dans le cadre des hypothèques, ce droit est de 0,2% de la valeur du droit réel concerné, conformément aux dispositions applicables aux contrats de prêts assortis de sûretés hypothécaires sur des immeubles immatriculés foncier.",
+      "source_file": "09 Droits d'enregistrement dus sur les hypothèques et prêts immobiliers.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "hypotheques",
+      "langue": "fr",
+      "difficulty": "medium"
+    },
+
+    {
+      "id": "gt_064",
+      "question": "Comment la loi de finances 2022 a-t-elle allégé la charge fiscale sur les ventes de logements construits par les promoteurs immobiliers ?",
+      "ground_truth": "L'article 27 du décret-loi n° 2021-21 du 28 décembre 2021 portant loi de finances pour l'année 2022 a procédé à un allégement de la charge fiscale sur les ventes des logements bâtis construits par les promoteurs immobiliers. Cet allégement fait suite au relèvement du montant de la déduction de la valeur des logements construits par les promoteurs immobiliers exonérée du droit d'enregistrement proportionnel, déjà opéré par l'article 56 de la LF 2019. La Note commune n° 7/2022 en précise les modalités.",
+      "source_file": "03 Régime d'enregistrement des ventes immobilières.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "ventes_immobilieres",
+      "langue": "fr",
+      "difficulty": "hard"
+    },
+
+    {
+      "id": "gt_065",
+      "question": "Quel est le cadre légal applicable aux mutations à titre gratuit en général en Tunisie et quelles en sont les deux catégories principales ?",
+      "ground_truth": "Les mutations à titre gratuit sont régies par les dispositions du Code des Droits d'Enregistrement et de Timbre (CDET) et du Code de statut personnel. Elles se divisent en deux catégories principales : (1) les mutations à titre gratuit par décès (successions), soumises au droit de mutation par décès selon un tarif progressif différencié en fonction du degré de parenté, et (2) les mutations à titre gratuit entre vifs (donations), soumises obligatoirement à la formalité de l'enregistrement et devant être établies par acte authentique conformément à l'article 204 du CSP.",
+      "source_file": "14 Les mutations à titre gratuit.pdf",
+      "theme": "enregistrement",
+      "sous_theme": "mutations_gratuites",
+      "langue": "fr",
+      "difficulty": "medium"
+    }
+
+  ]
+}

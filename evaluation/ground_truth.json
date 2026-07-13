@@ -1,0 +1,827 @@
+[
+  {
+    "query": "Quelles sont les conditions pour qu'un contrat soit considéré comme un marché selon le code des obligations et des contrats ?",
+    "relevant_chunk_ids": [
+      "344eeee13ea244d5"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les articles du code des droits d'enregistrement et de timbre qui régissent l'enregistrement des actes des huissiers notaires ?",
+    "relevant_chunk_ids": [
+      "774027bb0bbd6b78"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelles sont les références légales qui régissent le régime d'enregistrement des transmissions des entreprises en difficultés économiques ?",
+    "relevant_chunk_ids": [
+      "b2628328bd139d74"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les documents à déposer pour l'enregistrement d'un contrat de transfert de propriété d'un immeuble ?",
+    "relevant_chunk_ids": [
+      "30cd9266dd86bb32"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le tarif applicable à l'enregistrement d'un contrat de leasing ?",
+    "relevant_chunk_ids": [
+      "bbfa570be289eda8"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Qu'est-ce qu'une condition suspensive dans le contexte d'une promesse de vente immobilière ?",
+    "relevant_chunk_ids": [
+      "121122deb7094a99",
+      "3656d51f2b4bf8c3"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelles sont les conditions pour bénéficier du droit fixe de 30 dinars par acte pour les donations effectuées entre ascendants et descendants et entre époux ?",
+    "relevant_chunk_ids": [
+      "614ae63e64ee188c"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Qu'est-ce qu'un jugement portant condamnation en droit fiscal tunisien ?",
+    "relevant_chunk_ids": [
+      "dc4ab68395809613"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le droit d'enregistrement applicable aux prises en charge de passif dans le cadre des opérations de fusion ou de scission totale de sociétés ?",
+    "relevant_chunk_ids": [
+      "f606bbdebf86b1b0",
+      "d53a07ce3b30c940"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les éléments qui peuvent être reçus par un apporteur en contrepartie de son apport à titre onéreux dans une société ?",
+    "relevant_chunk_ids": [
+      "ee4c185ed7ab5ef1"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les droits et taxes dont sont exonérées les cessions réalisées dans le cadre de l'expropriation pour cause d'utilité publique ?",
+    "relevant_chunk_ids": [
+      "62400d8a3ee7046c",
+      "ca6704f1a0e08c33"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le droit de souscription et de versement pour les sociétés de capitaux en Tunisie ?",
+    "relevant_chunk_ids": [
+      "7998d1c0eac7ecf9"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les droits d'enregistrement dus sur les locations d'immeubles et de fonds de commerce ?",
+    "relevant_chunk_ids": [
+      "9bc6fffbb9d5b7b3"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelles sont les conséquences du non-paiement du droit de timbre dans les délais impartis ?",
+    "relevant_chunk_ids": [
+      "27d5eddbf7eefd39"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Qu'est-ce qu'une concession et quelles sont les conditions de sa mise en œuvre ?",
+    "relevant_chunk_ids": [
+      "42f41713f50733c0"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les taux de taxe à l'exportation applicables aux déchets et débris de fonte, de fer ou d'acier, ainsi que les exceptions prévues pour certaines positions tarifaires ?",
+    "relevant_chunk_ids": [
+      "95e51dcc7168d3f8",
+      "ffb8381e29b22f8e"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelles sont les règles applicables en matière de perception, de contrôle et de sanctions pour la taxe à l'exportation sur les déchets et débris de fer ?",
+    "relevant_chunk_ids": [
+      "2ca2106d1246aabe"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les droits de timbre applicables aux jugements et arrêts en Tunisie ?",
+    "relevant_chunk_ids": [
+      "1a77277879087500"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelles sont les règles fiscales applicables aux donations et aux successions en Tunisie ?",
+    "relevant_chunk_ids": [
+      "bb36f50bdccb5bd5",
+      "cedcc8e95a79a70c"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Où doivent être enregistrés les actes des notaires ?",
+    "relevant_chunk_ids": [
+      "ce13be24a71e8a93"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les avantages fiscaux pour la transmission par décès d'une entreprise ?",
+    "relevant_chunk_ids": [
+      "ea9defd890622575"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les documents soumis aux droits de timbre en vertu du code des droits d'enregistrement et de timbre ?",
+    "relevant_chunk_ids": [
+      "3b3daeb94e289a2f"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le taux d'enregistrement applicable aux acquisitions de logements par les agents publics et quelles sont les conditions pour bénéficier d'un droit réduit ?",
+    "relevant_chunk_ids": [
+      "0b7c2b417c1ee6ac",
+      "51923293e300f7e5"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Où dois-je enregistrer la déclaration de succession si le défunt était résident en Tunisie mais est décédé à l'étranger ?",
+    "relevant_chunk_ids": [
+      "a2e01894ad725ac4",
+      "0f5d3d16542fa2ad"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les droits d'enregistrement applicables lors de la liquidation d'une société ?",
+    "relevant_chunk_ids": [
+      "23514376de3870c4"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les articles du code des droits d'enregistrement et de timbre qui régissent l'enregistrement des actes des notaires ?",
+    "relevant_chunk_ids": [
+      "651fce728e8b521b"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le droit applicable aux actes et écrits précédant le procès-verbal de l'assemblée générale constitutive d'une société par actions ?",
+    "relevant_chunk_ids": [
+      "27e77e0bcb833f05"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les buts de l'enregistrement des actes sous seing privé ?",
+    "relevant_chunk_ids": [
+      "308ec4649385ce58"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le droit d'enregistrement applicable aux contrats sous seing privé portant constitution des sociétés ou des groupements d'intérêt économique ?",
+    "relevant_chunk_ids": [
+      "caa10307d2e69e57",
+      "312082c853e450cf"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le montant minimum de perception pour l'enregistrement des jugements et arrêts ?",
+    "relevant_chunk_ids": [
+      "a44eedf5dd52241f",
+      "6e1c8ab870b73716"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les taux d'enregistrement progressifs pour les acquisitions de terrains destinés à la construction d'immeubles individuels à usage d'habitation en fonction de la superficie du terrain ?",
+    "relevant_chunk_ids": [
+      "54f44bf9c1953c95"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le délai pour déposer et enregistrer la déclaration de mutation par décès pour les biens hérités ?",
+    "relevant_chunk_ids": [
+      "5d006f53f25e6bfa"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelles sont les conditions pour bénéficier de l'exonération des actes de mutation de propriété des logements dans le cadre du programme spécifique pour le logement social ?",
+    "relevant_chunk_ids": [
+      "23a438d9074b8f8a",
+      "77d63d1b7c677d9f"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le montant du droit de timbre pour une carte d'identité nationale ?",
+    "relevant_chunk_ids": [
+      "fb89a5ba4b0850d6"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le régime fiscal applicable à un contrat de leasing conclu avant le 01/01/2008 ?",
+    "relevant_chunk_ids": [
+      "10e46611d648352f"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le taux d'enregistrement applicable aux ventes publiques de biens meubles en Tunisie ?",
+    "relevant_chunk_ids": [
+      "aaeee76eca290c4f",
+      "fac54b9ad6d57f6a"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Qui est tenu de payer la redevance sur les télécommunications en Tunisie ?",
+    "relevant_chunk_ids": [
+      "bc6308a2b7bd318d"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelles sont les dispositions légales relatives à l'exonération des donations entre ascendants et descendants et entre époux du droit d'enregistrement proportionnel ?",
+    "relevant_chunk_ids": [
+      "901eedfdbcf9c1c2"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le droit d'inscription foncière applicable aux donations d'immeubles entre ascendants et descendants ?",
+    "relevant_chunk_ids": [
+      "6555d0ab3826e2fc"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les contrats exonérés des droits de timbre et dispensés de la formalité de l'enregistrement en Tunisie ?",
+    "relevant_chunk_ids": [
+      "8cdacd67449110d9",
+      "4792a04d998eb892"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les délais et les lieux de la formalité de l'enregistrement pour les meubles et les ouvertures de crédit ou d'Ijarâh ?",
+    "relevant_chunk_ids": [
+      "7648dcb8d304400a",
+      "1a0a326e4d67b11e"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le taux du droit de conservation de la propriété foncière ou du droit de mutation et de partage des immeubles non immatriculés ?",
+    "relevant_chunk_ids": [
+      "5b2b240e2abcf437"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les différents modes de fin d'une société et quelles sont les obligations des sociétés en cas de fusion ou de scission ?",
+    "relevant_chunk_ids": [
+      "5e43352adc708729",
+      "0d2e81beb3fd9201",
+      "2973a0e728fafce4"
+    ],
+    "n_relevant": 3,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le délai d'enregistrement pour les actes ne touchant pas à la situation juridique des immeubles et des fonds de commerce ?",
+    "relevant_chunk_ids": [
+      "047468becab4d3a6"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les jugements et arrêts qui sont soumis obligatoirement à la formalité de l'enregistrement ?",
+    "relevant_chunk_ids": [
+      "3e98ee03a11b9387",
+      "dd7bd8046f262333"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelles sont les conditions pour qu'une personne soit considérée comme résidente en Tunisie pour la perception des droits d'enregistrement sur les successions et les donations ?",
+    "relevant_chunk_ids": [
+      "3c2250f36ea1afc8",
+      "ab9d02cf76e88087"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le droit d'enregistrement applicable aux prises en charge de passif dans le cadre des opérations de fusion ou de scission totale de sociétés ?",
+    "relevant_chunk_ids": [
+      "f606bbdebf86b1b0",
+      "d53a07ce3b30c940"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les délais de paiement pour le droit de conservation de la propriété foncière et le droit de mutation et de partage des immeubles non immatriculés ?",
+    "relevant_chunk_ids": [
+      "764fb264d3c2fefd"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Où dois-je enregistrer la déclaration de succession si le défunt est décédé à l'étranger et a été enterré en Tunisie ?",
+    "relevant_chunk_ids": [
+      "a2e01894ad725ac4"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Où et quand dois-je payer le droit de mutation et de partage des immeubles non immatriculés ?",
+    "relevant_chunk_ids": [
+      "764fb264d3c2fefd",
+      "dedc478cdde47fa4"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelles sont les informations disponibles sur la fiche documentaire relative au régime d'enregistrement des actes des notaires ?",
+    "relevant_chunk_ids": [
+      "2c7341959e8c2b7d"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Qui est tenu de payer la redevance sur les télécommunications ?",
+    "relevant_chunk_ids": [
+      "3428d41db0dec114"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les droits d'enregistrement dus sur les locations d'immeubles et de fonds de commerce en Tunisie ?",
+    "relevant_chunk_ids": [
+      "9bc6fffbb9d5b7b3"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelles sont les dispositions légales relatives à l'enregistrement des jugements et arrêts au droit minimum au profit des parties non condamnées aux dépens ?",
+    "relevant_chunk_ids": [
+      "1f704752804eb97b",
+      "0770cca81d7a4248"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le taux de droit d'enregistrement proportionnel applicable aux donations entre frères et sœurs en Tunisie ?",
+    "relevant_chunk_ids": [
+      "819162526dddc2e8"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Comment sont déductibles les déficits enregistrés au niveau d'une société lors d'une opération de fusion ou de scission totale ?",
+    "relevant_chunk_ids": [
+      "a0336697bf6fe5a6"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelles opérations immobilières réalisées par des étrangers sont exonérées de l'autorisation préalable du gouverneur ?",
+    "relevant_chunk_ids": [
+      "f22c3fe0d15a5d88"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le taux du droit de conservation de la propriété foncière ou du droit de mutation et de partage des immeubles non immatriculés en Tunisie ?",
+    "relevant_chunk_ids": [
+      "5b2b240e2abcf437"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les délais de paiement du droit de timbre pour les documents administratifs et les registres des officiers publics ?",
+    "relevant_chunk_ids": [
+      "108f657e73541f5c"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le tarif du droit de timbre applicable aux bons de commande et aux attestations générales des avantages fiscaux ?",
+    "relevant_chunk_ids": [
+      "d733c33ec9670903"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les régimes d'enregistrement applicables aux transmissions d'entreprises et aux fusions de sociétés en Tunisie ?",
+    "relevant_chunk_ids": [
+      "433c2ca54eedd1c6"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le bénéfice imposable d'une société absorbée lors d'une opération de fusion, lorsque le bénéfice global est de 800.000D et que des déductions sont effectuées pour la plus-value de fusion sur des actions et des immeubles ?",
+    "relevant_chunk_ids": [
+      "97554e471946ff26",
+      "f642e2ecb04eb3f2"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les droits d'enregistrement et les droits similaires applicables aux contrats de cession de logements ou de terrains par les offices des logements des agents publics ?",
+    "relevant_chunk_ids": [
+      "da59fe734b89961f",
+      "f1f8978e7a6abf8a"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelles sont les références légales relatives à l'enregistrement des marchés et des concessions en Tunisie ?",
+    "relevant_chunk_ids": [
+      "da72a1b966443379"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les droits d'enregistrement dus sur les jugements et arrêts portant condamnation ou liquidation en Tunisie ?",
+    "relevant_chunk_ids": [
+      "8385468d2edf39c1",
+      "1a77277879087500"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelles sont les obligations fiscales pour une société absorbée ou scindée dans le cadre d'une opération de fusion ou de scission totale des sociétés ?",
+    "relevant_chunk_ids": [
+      "bdf570df26de65df"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le taux du droit de conservation de la propriété foncière applicable aux hypothèques relatives à des immeubles inscrits sur le registre foncier dans le cadre d'un contrat de prêt ?",
+    "relevant_chunk_ids": [
+      "475e3ea80554c21d"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les documents délivrés par les services de l'administration fiscale qui sont désormais soumis à un droit de timbre en vertu de la loi de finances pour l'année 2023 ?",
+    "relevant_chunk_ids": [
+      "3afb5f91bace28e1"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelles sont les dispositions légales qui régissent l'allégement de la charge fiscale pour les droits d'enregistrement et de timbre sur les acquisitions d'habitations et de terrains par les agents publics ?",
+    "relevant_chunk_ids": [
+      "0f6a69b31ece9c10",
+      "51923293e300f7e5"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le montant du droit fixe d'enregistrement pour la prise en charge du passif grevant les apports dans le cadre des opérations de fusion de sociétés ?",
+    "relevant_chunk_ids": [
+      "d53a07ce3b30c940"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Comment calculer la quote-part de la plus-value à réintégrer en cas de fusion de sociétés ?",
+    "relevant_chunk_ids": [
+      "69ffd34ce5921445"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelles sont les dispositions fiscales spécifiques relatives au leasing en Tunisie, notamment en ce qui concerne l'enregistrement des acquisitions d'immeubles dans le cadre d'opérations de leasing ?",
+    "relevant_chunk_ids": [
+      "6a15a12300efa847",
+      "b5b69304ff4b3154"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le régime d'enregistrement applicable aux contrats de vente d'immeubles conclus entre les établissements de leasing et le preneur dans le cadre des opérations de leasing ?",
+    "relevant_chunk_ids": [
+      "3038b21df87e476d",
+      "4b8335ff8467b736"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le taux de droit d'enregistrement applicable aux concessions et comment est-il calculé ?",
+    "relevant_chunk_ids": [
+      "2343baefddeda70b"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les critères pour déterminer si les provisions pour créances douteuses doivent être réintégrées dans les résultats de la société scindée ?",
+    "relevant_chunk_ids": [
+      "5c2089e05d532af9"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le montant total des amortissements déductibles pour un contrat de leasing d'un véhicule utilitaire d'une valeur d'acquisition de 12.000D, avec un loyer annuel de 4.800D et une durée de contrat de 3 ans ?",
+    "relevant_chunk_ids": [
+      "f0a66ead456f793a"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le droit minimum d'enregistrement pour les jugements des tribunaux cantonaux ?",
+    "relevant_chunk_ids": [
+      "ec8a96eb04fd93dc"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le montant de la redevance pour la création d'un titre foncier ?",
+    "relevant_chunk_ids": [
+      "5e0680b3cac6c360"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les droits d'enregistrement applicables à un apport mixte dans une société de capitaux ?",
+    "relevant_chunk_ids": [
+      "3e4d05be319f08f5"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelle est la base de calcul des amortissements déductibles pour les actifs immobilisés exploités dans le cadre des contrats de leasing ?",
+    "relevant_chunk_ids": [
+      "a941e876af50b824"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelles sont les dispositions légales qui régissent l'enregistrement des donations entre ascendants et descendants et entre époux en Tunisie ?",
+    "relevant_chunk_ids": [
+      "00165de75ea9ac91",
+      "ef5c5d292539060d"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le taux du droit dû sur les jeux auxquels la participation s'effectue à travers les messages courts ?",
+    "relevant_chunk_ids": [
+      "372883274349edfa"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les types de jugements et arrêts qui ne sont pas soumis à l'obligation de la formalité de l'enregistrement ?",
+    "relevant_chunk_ids": [
+      "64d4613a57a0ca92"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les droits d'enregistrement exonérés pour les acquisitions d'immeubles par les collectivités locales ?",
+    "relevant_chunk_ids": [
+      "9623fb70a6fe0e9a"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Qui détient la propriété des biens donnés en leasing et quelles sont les implications fiscales pour le preneur et la société de leasing ?",
+    "relevant_chunk_ids": [
+      "f2ba6c269a7fd631",
+      "dcf7fda764954302"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les actes soumis à la formalité de l'enregistrement dans le cadre de la profession d'intermédiaire pour l'achat et la vente des immeubles ou des fonds de commerce ?",
+    "relevant_chunk_ids": [
+      "238add91b2afdff5"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le taux du droit de mutation et de partage des immeubles non immatriculés pour les donations entre ascendants et descendants ou entre époux ?",
+    "relevant_chunk_ids": [
+      "6555d0ab3826e2fc",
+      "5b2b240e2abcf437"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le taux de droit d'enregistrement applicable aux ventes d'immeubles en Tunisie et quels sont les droits supplémentaires qui s'y ajoutent ?",
+    "relevant_chunk_ids": [
+      "7111e3c1314fb5a9"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le délai pour enregistrer les mandats établis dans le cadre de la profession d'intermédiaire pour l'achat et la vente des immeubles ou des fonds de commerce ?",
+    "relevant_chunk_ids": [
+      "d3a994bc093e2194"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Comment détermine-t-on la plus-value de fusion imposable sur les équipements et les actions lors d'une opération de fusion de sociétés ?",
+    "relevant_chunk_ids": [
+      "7a69c3120dcec995",
+      "b2febd34c965f373",
+      "f642e2ecb04eb3f2"
+    ],
+    "n_relevant": 3,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le taux de droit d'enregistrement applicable à la location d'un fonds de commerce en Tunisie ?",
+    "relevant_chunk_ids": [
+      "5fbe802471a57de0"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le délai de paiement des sommes retenues pour les personnes physiques et les personnes morales ?",
+    "relevant_chunk_ids": [
+      "dad1590b66b840f7"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelles sont les règles d'imposition et de perception du droit de conservation de la propriété foncière ou du droit de mutation et de partage des immeubles non immatriculés ?",
+    "relevant_chunk_ids": [
+      "3bad5f3f705e8b75"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels éléments d'actif doivent être pris en compte pour la détermination de la plus-value de cession dans le cadre d'une opération de fusion ou de scission totale de sociétés ?",
+    "relevant_chunk_ids": [
+      "b79dc847c0f58182",
+      "b24daf846c295487"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels sont les droits d'enregistrement dus sur les jugements et arrêts portant condamnation ou liquidation en Tunisie ?",
+    "relevant_chunk_ids": [
+      "8385468d2edf39c1"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quelles sont les obligations mises à la charge des sociétés absorbées ou scindées en cas de fusion ou de scission totale, notamment en ce qui concerne le dépôt de documents ?",
+    "relevant_chunk_ids": [
+      "bdf570df26de65df",
+      "5c1e4af6b4cd0531"
+    ],
+    "n_relevant": 2,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le taux de la redevance sur les télécommunications qui est déductible de l'assiette de l'impôt sur les sociétés ?",
+    "relevant_chunk_ids": [
+      "8d9c11c8bd12da41"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quel est le droit fixe d'enregistrement applicable aux contrats de prêts en Tunisie ?",
+    "relevant_chunk_ids": [
+      "ceb098797295df8a"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  },
+  {
+    "query": "Quels types d'actes sont dispensés de la formalité d'enregistrement ?",
+    "relevant_chunk_ids": [
+      "30285672a7c064b4"
+    ],
+    "n_relevant": 1,
+    "langue": "fr"
+  }
+]
