@@ -265,7 +265,8 @@ def report_exists(pdf_path: Path) -> bool:
 
 def _collect_pdfs() -> list:
     """
-    Collecte tous les PDFs dans data/raw/fr/ et data/raw/ar/.
+    Collecte tous les PDFs dans data/raw/fr/, data/raw/ar/ et data/raw/others/,
+    y compris dans leurs sous-dossiers (ex: fr/enregistrement/, ar/تسجيل/).
     Retourne une liste de (pdf_path, langue).
     """
     collected = []
@@ -275,7 +276,7 @@ def _collect_pdfs() -> list:
             print(f"  ⚠️  Dossier inexistant, ignoré : {raw_dir}")
             continue
         pdfs = sorted(
-            p for p in raw_dir.glob("*.pdf")
+            p for p in raw_dir.rglob("*.pdf")
             if not p.name.startswith("~$") and not p.name.startswith(".")
         )
         for pdf in pdfs:
@@ -286,21 +287,27 @@ def _collect_pdfs() -> list:
 def _resolve_explicit_target(arg: str) -> tuple:
     """
     Résout un argument fichier en (path, langue).
-    Accepte : "nom.pdf", "fr/nom.pdf", "ar/nom.pdf"
+    Accepte : "nom.pdf", "fr/nom.pdf", "ar/nom.pdf",
+    ainsi que des chemins avec sous-dossiers (ex: "fr/enregistrement/nom.pdf").
+    Les antislashs (chemins Windows collés depuis l'explorateur) sont normalisés.
     """
-    # Préfixe explicite : fr/nom.pdf, ar/nom.pdf, others/nom.pdf
-    if arg.startswith("fr/"):
-        return Path(DATA_RAW_FR_DIR) / arg[3:], "fr"
-    if arg.startswith("ar/"):
-        return Path(DATA_RAW_AR_DIR) / arg[3:], "ar"
-    if arg.startswith("others/"):
-        return Path(DATA_RAW_OTHERS_DIR) / arg[7:], "others"
+    arg = arg.replace("\\", "/")
 
-    # Juste le nom : chercher dans fr/, ar/, others/
+    # Préfixe explicite : fr/..., ar/..., others/... (sous-dossiers inclus)
+    for prefix, raw_dir in [("fr/", DATA_RAW_FR_DIR), ("ar/", DATA_RAW_AR_DIR), ("others/", DATA_RAW_OTHERS_DIR)]:
+        if arg.startswith(prefix):
+            candidate = Path(raw_dir) / arg[len(prefix):]
+            return (candidate, prefix.rstrip("/")) if candidate.exists() else (None, None)
+
+    # Juste le nom (ou un chemin partiel) : recherche récursive dans fr/, ar/, others/
+    target_name = Path(arg).name
     for lang, raw_dir in [("fr", DATA_RAW_FR_DIR), ("ar", DATA_RAW_AR_DIR), ("others", DATA_RAW_OTHERS_DIR)]:
-        candidate = Path(raw_dir) / arg
-        if candidate.exists():
-            return candidate, lang
+        raw_dir = Path(raw_dir)
+        if not raw_dir.exists():
+            continue
+        matches = list(raw_dir.rglob(target_name))
+        if matches:
+            return matches[0], lang
 
     return None, None
 
