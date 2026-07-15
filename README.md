@@ -1,4 +1,40 @@
-# RAG Fiscal DGI
+<p align="center">
+  <img src="frontend/public/dgi-logo-full.png" alt="DGI - Direction Générale des Impôts" width="420"/>
+</p>
+
+<h1 align="center">RAG Fiscal DGI 🏛️</h1>
+
+<p align="center">
+  <em>La fiscalité tunisienne, interrogée en langage naturel.<br/>Des milliers de pages de fiches documentaires. Une seule question à la fois.</em>
+</p>
+
+<p align="center">
+  <strong>A hybrid Retrieval-Augmented Generation assistant for Tunisian fiscal law, in French and Arabic</strong>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python"/>
+  <img src="https://img.shields.io/badge/FastAPI-Uvicorn-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI"/>
+  <img src="https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js&logoColor=white" alt="Next.js"/>
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React"/>
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript"/>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/PostgreSQL-pgvector-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL + pgvector"/>
+  <img src="https://img.shields.io/badge/Docling-IBM%20DocLayNet-1F70C1?style=flat-square" alt="Docling"/>
+  <img src="https://img.shields.io/badge/BGE-Reranker-FF6F00?style=flat-square" alt="BGE Reranker"/>
+  <img src="https://img.shields.io/badge/RAGAS-Evaluation-8A2BE2?style=flat-square" alt="RAGAS"/>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Groq-LPU%20Inference-F55036?style=flat-square" alt="Groq"/>
+  <img src="https://img.shields.io/badge/Mistral%20AI-FF7000?style=flat-square&logo=mistralai&logoColor=white" alt="Mistral AI"/>
+  <img src="https://img.shields.io/badge/OpenAI-412991?style=flat-square&logo=openai&logoColor=white" alt="OpenAI"/>
+  <img src="https://img.shields.io/badge/Ollama-Local%20LLM-000000?style=flat-square" alt="Ollama"/>
+</p>
+
+---
 
 **Conversational AI assistant for Tunisian fiscal law — built on a hybrid Retrieval-Augmented Generation architecture.**
 
