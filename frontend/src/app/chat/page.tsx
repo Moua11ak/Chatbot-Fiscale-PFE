@@ -10,10 +10,12 @@ import {
   Download, X,
 } from "lucide-react";
 import clsx from "clsx";
-import { getHealth, type ChunkInfo } from "@/lib/api";
+import { getHealth, prepareChat, type ChunkInfo } from "@/lib/api";
+import { askPuterStream } from "@/lib/puter";
 import { ColumnWhite, ColumnNavy } from "@/components/Logos";
 
 type Lang = "fr" | "ar";
+type Provider = "groq" | "puter";
 
 type ChunksData = { chunks: ChunkInfo[]; latency_retrieval_ms: number };
 type MetaData   = { log_id: number; latency_generation_ms: number; provider: string; model: string };
@@ -42,6 +44,7 @@ type StoredConversation = {
 };
 
 const STORAGE_KEY = "dgi-chat-history-v1";
+const PROVIDER_KEY = "dgi-chat-provider-v1";
 const MAX_CONVERSATIONS = 50;
 
 function loadHistory(): { conversations: StoredConversation[]; activeId: string | null } {
@@ -103,6 +106,17 @@ function ChatPageInner() {
   const [streamingStatus, setStreamingStatus] = useState("");
   const [input, setInput]         = useState("");
   const [pdfPanel, setPdfPanel]   = useState<{ url: string; name: string } | null>(null);
+  const [provider, setProvider]   = useState<Provider>("groq");
+  const [puterLoading, setPuterLoading] = useState(false);
+
+  useEffect(() => {
+    const stored = typeof window !== "undefined" ? localStorage.getItem(PROVIDER_KEY) : null;
+    if (stored === "puter" || stored === "groq") setProvider(stored);
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem(PROVIDER_KEY, provider);
+  }, [provider]);
 
   const [history, setHistory]               = useState<StoredConversation[]>([]);
   const [activeId, setActiveIdState]        = useState<string | null>(null);
@@ -134,7 +148,7 @@ function ChatPageInner() {
     onError:   (e: Error) => console.error("Chat error:", e),
   });
 
-  const isLoading = status === "submitted" || status === "streaming";
+  const isLoading = status === "submitted" || status === "streaming" || puterLoading;
   const isEmpty   = messages.length === 0;
 
   useEffect(() => {
@@ -171,7 +185,7 @@ function ChatPageInner() {
   useEffect(() => {
     if (!restoredRef.current) return;
     if (messages.length === 0) return;
-    if (status === "submitted" || status === "streaming") return;
+    if (status === "submitted" || status === "streaming" || puterLoading) return;
 
     const now = Date.now();
     const firstUserMsg = messages.find((m) => m.role === "user");
@@ -206,7 +220,7 @@ function ChatPageInner() {
           : c
       );
     });
-  }, [messages, activeId, lang, status]);
+  }, [messages, activeId, lang, status, puterLoading]);
 
   // ── Persist state → localStorage ─────────────────────────────────────────
   useEffect(() => {
@@ -217,9 +231,79 @@ function ChatPageInner() {
   function send(question?: string) {
     const q = (question ?? input).trim();
     if (!q || isLoading) return;
-    sendMessage({ text: q });
     setInput("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
+    if (provider === "puter") {
+      sendPuter(q);
+    } else {
+      sendMessage({ text: q });
+    }
+  }
+
+  // ── Puter/Kimi K2 experimental send path ─────────────────────────────────
+  // Mirrors the shape the Groq streaming path produces (text + data-chunks +
+  // data-meta parts) so MessageBubble renders it identically, but retrieval
+  // comes from /api/chat/prepare and generation runs client-side via Puter.
+  async function sendPuter(question: string) {
+    const priorMessages = messages;
+    const userId = generateId();
+    const assistantId = generateId();
+
+    setMessages((prev) => [
+      ...prev,
+      { id: userId, role: "user", parts: [{ type: "text", text: question }] } as unknown as UIMessage,
+      { id: assistantId, role: "assistant", parts: [] } as unknown as UIMessage,
+    ]);
+    setPuterLoading(true);
+    setStreamingStatus(isAr ? "جارٍ البحث في مدونة الضرائب…" : "Recherche dans le corpus DGI...");
+
+    const apiHistory = priorMessages.slice(-6).map((m) => ({
+      role: m.role as "user" | "assistant",
+      content: getTextContent(m),
+    }));
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const setAssistantParts = (parts: any[]) => {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === assistantId ? ({ ...m, parts } as unknown as UIMessage) : m))
+      );
+    };
+
+    try {
+      const prep = await prepareChat({ question, history: apiHistory, top_k: 20, top_n: 15 });
+
+      setStreamingStatus(isAr ? "توليد الإجابة (Kimi K2 · Puter)…" : "Génération de la réponse (Kimi K2 · Puter)...");
+
+      let text = "";
+      const t1 = performance.now();
+      for await (const delta of askPuterStream(prep.prompt, prep.system_prompt)) {
+        text += delta;
+        setAssistantParts([{ type: "text", text }]);
+      }
+      const latencyGeneration = performance.now() - t1;
+
+      setAssistantParts([
+        { type: "text", text },
+        { type: "data-chunks", data: { chunks: prep.chunks, latency_retrieval_ms: prep.latency_retrieval_ms } },
+        {
+          type: "data-meta",
+          data: { log_id: -1, latency_generation_ms: latencyGeneration, provider: "puter", model: "moonshotai/kimi-k2" },
+        },
+      ]);
+    } catch (e) {
+      console.error("Puter chat error:", e);
+      setAssistantParts([
+        {
+          type: "text",
+          text: isAr
+            ? "تعذر الحصول على إجابة عبر Puter. جرّب مجدداً أو بدّل إلى Groq."
+            : "Impossible d'obtenir une réponse via Puter. Réessayez ou repassez sur Groq.",
+        },
+      ]);
+    } finally {
+      setPuterLoading(false);
+      setStreamingStatus("");
+    }
   }
 
   function onKey(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -292,7 +376,14 @@ function ChatPageInner() {
           )}
         />
 
-        <TopBar lang={lang} setLang={setLang} online={online} />
+        <TopBar
+          lang={lang}
+          setLang={setLang}
+          online={online}
+          provider={provider}
+          setProvider={setProvider}
+          disabled={isLoading}
+        />
 
         <div className="relative z-10 flex-1 overflow-y-auto">
           {isEmpty ? (
@@ -549,7 +640,16 @@ function ConvoItem({
 
 // ── Top bar ────────────────────────────────────────────────────────────────
 
-function TopBar({ lang, setLang, online }: { lang: Lang; setLang: (l: Lang) => void; online: boolean | null }) {
+function TopBar({
+  lang, setLang, online, provider, setProvider, disabled,
+}: {
+  lang: Lang;
+  setLang: (l: Lang) => void;
+  online: boolean | null;
+  provider: Provider;
+  setProvider: (p: Provider) => void;
+  disabled: boolean;
+}) {
   const isAr = lang === "ar";
   return (
     <div className="relative z-10 flex items-center justify-between px-7 py-4.5 border-b border-white/[0.06]">
@@ -565,6 +665,27 @@ function TopBar({ lang, setLang, online }: { lang: Lang; setLang: (l: Lang) => v
           )} />
           {online === null ? (isAr ? "اتصال…" : "Connexion…") : online ? (isAr ? "متصل" : "En ligne") : (isAr ? "غير متصل" : "Hors ligne")}
         </span>
+        <div
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/12"
+          title={isAr ? "مزوّد النموذج اللغوي" : "Fournisseur du modèle"}
+        >
+          <button
+            onClick={() => setProvider("groq")}
+            disabled={disabled}
+            className={clsx(
+              "px-2 py-0.5 text-[12px] font-semibold rounded-full transition-colors disabled:opacity-50",
+              provider === "groq" ? "bg-white text-navy-800" : "text-white/55"
+            )}
+          >Groq</button>
+          <button
+            onClick={() => setProvider("puter")}
+            disabled={disabled}
+            className={clsx(
+              "px-2 py-0.5 text-[12px] font-semibold rounded-full transition-colors disabled:opacity-50",
+              provider === "puter" ? "bg-white text-navy-800" : "text-white/55"
+            )}
+          >Kimi K2 · Puter</button>
+        </div>
         <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/12">
           <button
             onClick={() => setLang("fr")}

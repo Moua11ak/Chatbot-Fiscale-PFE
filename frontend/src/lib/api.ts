@@ -98,6 +98,37 @@ export async function postChat(params: {
   return res.json();
 }
 
+// ── Puter/Kimi K2 experimental path ─────────────────────────────────────────
+// Retrieval + prompt only — no LLM call. The client then sends the returned
+// prompt to Puter's in-browser Kimi K2 model instead of the backend's Groq call.
+
+export interface PrepareResponse {
+  prompt: string;
+  system_prompt: string;
+  chunks: ChunkInfo[];
+  n_chunks: number;
+  latency_retrieval_ms: number;
+}
+
+export async function prepareChat(params: {
+  question: string;
+  langue?: string | null;
+  top_k?: number;
+  top_n?: number;
+  history?: HistoryMessage[];
+}): Promise<PrepareResponse> {
+  const res = await fetch(`${API_BASE}/chat/prepare`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Erreur ${res.status}`);
+  }
+  return res.json();
+}
+
 export async function getHealth(): Promise<HealthResponse> {
   const res = await fetch(`${API_BASE}/health`);
   if (!res.ok) throw new Error("API inaccessible");

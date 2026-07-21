@@ -39,7 +39,7 @@ from config.settings import (
 )
 
 from api.schemas import (
-    ChatRequest, ChatResponse, ChunkInfo,
+    ChatRequest, ChatResponse, ChunkInfo, PrepareResponse,
     HealthResponse, StatsResponse,
     AnnotateRequest, LogEntry,
     LoginRequest, RegisterRequest, MeResponse, UserResponse,
@@ -373,6 +373,73 @@ async def chat_stream(request: ChatRequest):
         yield "data: [DONE]\n\n"
 
     return StreamingResponse(generate(), media_type="text/event-stream", headers=_STREAM_HEADERS)
+
+
+@app.post("/api/chat/prepare", response_model=PrepareResponse)
+def chat_prepare(request: ChatRequest):
+    """
+    Retrieval + prompt-building only — no LLM call.
+    Used by client-side providers (e.g. Puter/Kimi K2 running in the browser)
+    that need the same retrieved context as the Groq path but generate the
+    answer themselves. Independent copy of the retrieval logic in chat() so
+    the main /api/chat and /api/chat/stream endpoints stay untouched.
+    """
+    if _retriever is None:
+        raise HTTPException(status_code=503, detail="Retriever non initialise")
+
+    history = [{"role": m.role, "content": m.content} for m in request.history]
+
+    retrieval_query = request.question
+    if history:
+        retrieval_query = reformulate_query(request.question, history)
+        if not retrieval_query.strip():
+            retrieval_query = request.question
+
+    t0 = time.perf_counter()
+    chunks = _retriever.retrieve(
+        query=retrieval_query,
+        top_k=request.top_k,
+        top_n=request.top_n,
+        theme=request.theme,
+    )
+
+    if history and retrieval_query != request.question and chunks:
+        max_score = max(
+            c.get("rerank_score") or c.get("rrf_score") or c.get("score") or 0
+            for c in chunks
+        )
+        if max_score < 0.70:
+            chunks = _retriever.retrieve(
+                query=request.question,
+                top_k=request.top_k,
+                top_n=request.top_n,
+                theme=request.theme,
+            )
+
+    latency_retrieval = (time.perf_counter() - t0) * 1000
+
+    chunk_infos = [
+        ChunkInfo(
+            source_file=c.get("source_file", ""),
+            context=chunk_context_string(c),
+            excerpt=(c.get("text") or "")[:200],
+            rerank_score=c.get("rerank_score"),
+            rrf_score=c.get("rrf_score"),
+            score=c.get("score"),
+            est_abroge=c.get("est_abroge", False),
+        )
+        for c in chunks
+    ]
+
+    prompt = build_rag_prompt(request.question, chunks, conversation_history=None)
+
+    return PrepareResponse(
+        prompt=prompt,
+        system_prompt=SYSTEM_PROMPT,
+        chunks=chunk_infos,
+        n_chunks=len(chunks),
+        latency_retrieval_ms=round(latency_retrieval, 1),
+    )
 
 
 # ── Auth routes ───────────────────────────────────────────────────────────────

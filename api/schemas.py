@@ -40,6 +40,15 @@ class ChatResponse(BaseModel):
     model: str
 
 
+class PrepareResponse(BaseModel):
+    """Retrieval + prompt only, no generation — used by client-side LLM providers (e.g. Puter)."""
+    prompt: str
+    system_prompt: str
+    chunks: List[ChunkInfo]
+    n_chunks: int
+    latency_retrieval_ms: float
+
+
 class AnnotateRequest(BaseModel):
     ground_truth: str
     is_golden: bool = True
