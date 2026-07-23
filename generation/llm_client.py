@@ -178,8 +178,30 @@ def _is_elaboration_request(question: str) -> bool:
     return False
 
 
-def _is_arabic(text: str) -> bool:
+def is_arabic(text: str) -> bool:
     return any("؀" <= c <= "ۿ" for c in text)
+
+
+def translate_query(question: str, target_lang: str) -> str:
+    """
+    Translates a short search query into target_lang ('fr' or 'ar') for the
+    cross-lingual retrieval fallback (used when the corpus has weak coverage
+    in the question's own language). Returns the original question unchanged
+    if translation fails.
+    """
+    lang_name = "français" if target_lang == "fr" else "arabe"
+    prompt = (
+        f"Traduis cette question en {lang_name}, sans changer son sens. "
+        f"Réponds UNIQUEMENT avec la traduction, sans guillemets ni commentaire.\n\n"
+        f"Question : {question}"
+    )
+    try:
+        result = get_llm_response(prompt, system_prompt="Tu es un traducteur juridique fr/ar précis et concis.")
+        result = result.strip().strip('"').strip("«»").strip()
+        return result if result else question
+    except Exception as e:
+        logger.warning(f"Traduction échouée ({e}) — requête originale conservée")
+        return question
 
 
 def reformulate_query(question: str, history: list) -> str:
@@ -193,7 +215,7 @@ def reformulate_query(question: str, history: list) -> str:
     # Skip reformulation when the current question and the last user exchange are in different languages.
     # Cross-language reformulation causes topic contamination (e.g. Arabic context bleeds into French answers).
     last_user_msg = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
-    if last_user_msg and (_is_arabic(question) != _is_arabic(last_user_msg)):
+    if last_user_msg and (is_arabic(question) != is_arabic(last_user_msg)):
         return question
 
     history_text = "\n".join(
@@ -202,7 +224,7 @@ def reformulate_query(question: str, history: list) -> str:
     )
     lang_instruction = (
         "IMPORTANT : la requête reformulée doit être en arabe car la question de suivi est en arabe."
-        if _is_arabic(question) else
+        if is_arabic(question) else
         "IMPORTANT : la requête reformulée doit être en français car la question de suivi est en français."
     )
 

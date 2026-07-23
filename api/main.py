@@ -20,7 +20,7 @@ from pathlib import Path
 from contextlib import asynccontextmanager
 from urllib.parse import quote
 
-from typing import List
+from typing import List, Tuple, Dict
 
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form, BackgroundTasks, Depends, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -31,7 +31,10 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from retrieval.hybrid_retriever import HybridRetriever
 from generation.prompt_builder import build_rag_prompt, chunk_context_string, SYSTEM_PROMPT
-from generation.llm_client import get_llm_response, reformulate_query, get_llm_response_stream
+from generation.llm_client import (
+    get_llm_response, reformulate_query, get_llm_response_stream,
+    is_arabic, translate_query,
+)
 from ingestion.embedder import init_db, test_connection, get_stats, embed_chunks, upsert_chunks
 from config.settings import (
     LLM_PROVIDER, LLM_MODEL,
@@ -134,6 +137,64 @@ def _small_talk_response(question: str) -> str | None:
     return _SMALL_TALK_AR if is_arabic else _SMALL_TALK_FR
 
 
+def _max_score(chunks: List[Dict]) -> float:
+    """Best relevance score across a chunk list — 0.0 if empty (never crashes on max() of nothing)."""
+    if not chunks:
+        return 0.0
+    return max(
+        c.get("rerank_score") or c.get("rrf_score") or c.get("score") or 0
+        for c in chunks
+    )
+
+
+def _retrieve_chunks(request: ChatRequest) -> Tuple[List[Dict], float]:
+    """
+    Retrieval with two fallback layers, shared by /api/chat and /api/chat/prepare
+    (chat_stream keeps its own copy so it can emit progressive SSE status events).
+
+    1. Follow-up reformulation retry: if a reformulated query scores poorly,
+       retry with the original question (pre-existing behaviour).
+    2. Cross-lingual fallback: if the best score is still weak, translate the
+       query to the other language (fr<->ar) and retry — helps when the corpus
+       has weak/no coverage for the topic in the question's own language.
+    """
+    history = [{"role": m.role, "content": m.content} for m in request.history]
+
+    query = request.question
+    if history:
+        query = reformulate_query(request.question, history)
+        if not query.strip():
+            query = request.question
+        if query != request.question:
+            logger.debug(f"Query reformulée : '{query}'")
+
+    t0 = time.perf_counter()
+    chunks = _retriever.retrieve(
+        query=query, top_k=request.top_k, top_n=request.top_n, theme=request.theme,
+    )
+
+    if history and query != request.question and chunks and _max_score(chunks) < 0.70:
+        logger.debug(f"Scores faibles après reformulation ({_max_score(chunks):.3f}) — retry avec question originale")
+        query = request.question
+        chunks = _retriever.retrieve(
+            query=query, top_k=request.top_k, top_n=request.top_n, theme=request.theme,
+        )
+
+    if _max_score(chunks) < 0.70:
+        target_lang = "fr" if is_arabic(query) else "ar"
+        translated = translate_query(query, target_lang)
+        if translated.strip().lower() != query.strip().lower():
+            alt_chunks = _retriever.retrieve(
+                query=translated, top_k=request.top_k, top_n=request.top_n, theme=request.theme,
+            )
+            if _max_score(alt_chunks) > _max_score(chunks):
+                logger.debug(f"Fallback cross-langue ({target_lang}) : '{translated}'")
+                chunks = alt_chunks
+
+    latency_retrieval = (time.perf_counter() - t0) * 1000
+    return chunks, round(latency_retrieval, 1)
+
+
 # ── API Endpoints ─────────────────────────────────────────────────────────────
 
 @app.post("/api/chat", response_model=ChatResponse)
@@ -155,41 +216,7 @@ def chat(request: ChatRequest):
             model="static",
         )
 
-    history = [{"role": m.role, "content": m.content} for m in request.history]
-
-    # Reformulate follow-up queries so retrieval gets useful keywords
-    retrieval_query = request.question
-    if history:
-        retrieval_query = reformulate_query(request.question, history)
-        if not retrieval_query.strip():
-            retrieval_query = request.question
-        if retrieval_query != request.question:
-            logger.debug(f"Query reformulée : '{retrieval_query}'")
-
-    t0 = time.perf_counter()
-    chunks = _retriever.retrieve(
-        query=retrieval_query,
-        top_k=request.top_k,
-        top_n=request.top_n,
-        theme=request.theme,
-    )
-
-    # If reformulation drifted off-topic, the reranker scores will be low — fall back to original
-    if history and retrieval_query != request.question and chunks:
-        max_score = max(
-            c.get("rerank_score") or c.get("rrf_score") or c.get("score") or 0
-            for c in chunks
-        )
-        if max_score < 0.70:
-            logger.debug(f"Scores faibles après reformulation ({max_score:.3f}) — retry avec question originale")
-            chunks = _retriever.retrieve(
-                query=request.question,
-                top_k=request.top_k,
-                top_n=request.top_n,
-                theme=request.theme,
-            )
-
-    latency_retrieval = (time.perf_counter() - t0) * 1000
+    chunks, latency_retrieval = _retrieve_chunks(request)
 
     t1 = time.perf_counter()
     prompt = build_rag_prompt(request.question, chunks, conversation_history=None)
@@ -303,21 +330,35 @@ async def chat_stream(request: ChatRequest):
         )
 
         # low-score fallback — reranker scores are 0-1, 0.25 was never triggered
-        if history and retrieval_query != request.question and chunks:
-            max_score = max(
-                c.get("rerank_score") or c.get("rrf_score") or c.get("score") or 0
-                for c in chunks
+        used_query = retrieval_query
+        if history and retrieval_query != request.question and chunks and _max_score(chunks) < 0.70:
+            used_query = request.question
+            chunks = await asyncio.to_thread(
+                lambda: _retriever.retrieve(
+                    query=used_query,
+                    top_k=request.top_k,
+                    top_n=request.top_n,
+                    theme=_req_theme,
+                )
             )
-            if max_score < 0.70:
-                _orig_q = request.question
-                chunks = await asyncio.to_thread(
+
+        # cross-lingual fallback — corpus may lack coverage in the question's own language
+        if _max_score(chunks) < 0.70:
+            target_lang = "fr" if is_arabic(used_query) else "ar"
+            yield _sse({"type": "data-status", "data": {"text": "Recherche dans l'autre langue..."}, "transient": True})
+            translated = await asyncio.to_thread(translate_query, used_query, target_lang)
+            if translated.strip().lower() != used_query.strip().lower():
+                alt_chunks = await asyncio.to_thread(
                     lambda: _retriever.retrieve(
-                        query=_orig_q,
+                        query=translated,
                         top_k=request.top_k,
                         top_n=request.top_n,
                         theme=_req_theme,
                     )
                 )
+                if _max_score(alt_chunks) > _max_score(chunks):
+                    chunks = alt_chunks
+
         latency_retrieval = (time.perf_counter() - t0) * 1000
 
         chunk_infos = [
@@ -381,42 +422,14 @@ def chat_prepare(request: ChatRequest):
     Retrieval + prompt-building only — no LLM call.
     Used by client-side providers (e.g. Puter/Kimi K2 running in the browser)
     that need the same retrieved context as the Groq path but generate the
-    answer themselves. Independent copy of the retrieval logic in chat() so
-    the main /api/chat and /api/chat/stream endpoints stay untouched.
+    answer themselves. Shares _retrieve_chunks() with /api/chat so both get
+    the same reformulation-retry and cross-lingual fallback behaviour; the
+    main /api/chat and /api/chat/stream endpoints stay otherwise untouched.
     """
     if _retriever is None:
         raise HTTPException(status_code=503, detail="Retriever non initialise")
 
-    history = [{"role": m.role, "content": m.content} for m in request.history]
-
-    retrieval_query = request.question
-    if history:
-        retrieval_query = reformulate_query(request.question, history)
-        if not retrieval_query.strip():
-            retrieval_query = request.question
-
-    t0 = time.perf_counter()
-    chunks = _retriever.retrieve(
-        query=retrieval_query,
-        top_k=request.top_k,
-        top_n=request.top_n,
-        theme=request.theme,
-    )
-
-    if history and retrieval_query != request.question and chunks:
-        max_score = max(
-            c.get("rerank_score") or c.get("rrf_score") or c.get("score") or 0
-            for c in chunks
-        )
-        if max_score < 0.70:
-            chunks = _retriever.retrieve(
-                query=request.question,
-                top_k=request.top_k,
-                top_n=request.top_n,
-                theme=request.theme,
-            )
-
-    latency_retrieval = (time.perf_counter() - t0) * 1000
+    chunks, latency_retrieval = _retrieve_chunks(request)
 
     chunk_infos = [
         ChunkInfo(
