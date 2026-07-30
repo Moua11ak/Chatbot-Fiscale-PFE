@@ -9,10 +9,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "pymupdf==1.24.5",
-    "pytesseract==0.3.13",
-    "Pillow==10.3.0",
-    "python-docx==1.1.2",
+    # ── Serving runtime — what api/main.py actually imports ────────────────
     "python-dotenv>=1.0.0",
     "loguru>=0.7.3",
     "sentence-transformers>=5.3.0",
@@ -21,26 +18,40 @@ dependencies = [
     "psycopg2-binary>=2.9.11",
     "numpy>=2.4.3",
     "tqdm>=4.66.0",
+    "uvicorn>=0.46.0",
+    "fastapi>=0.136.1",
+    "python-multipart>=0.0.27",
+    "python-jose>=3.5.0",
+    "passlib>=1.7.4",
+    "openai>=1.35.0",
+]
+
+[project.optional-dependencies]
+# Document ingestion pipeline (parsing/OCR scripts under ingestion/) — not
+# imported by the running API, only needed when processing new documents.
+ingestion = [
+    "pymupdf==1.24.5",
+    "pytesseract==0.3.13",
+    "Pillow==10.3.0",
+    "python-docx==1.1.2",
     "paddlepaddle>=3.3.1",
     "paddleocr>=3.4.0",
     "easyocr>=1.7.2",
     "marker-pdf>=1.10.2",
     "arabic-reshaper>=3.0.0",
     "python-bidi>=0.6.7",
-    "streamlit>=1.56.0",
-    "groq>=1.2.0",
-    "instructor>=1.12.0",
-    "httpx>=0.28.1",
     "docling>=2.90.0",
     "playwright>=1.58.0",
     "beautifulsoup4>=4.14.3",
     "sqlite-utils>=3.39",
-    "uvicorn>=0.46.0",
-    "fastapi>=0.136.1",
-    "python-multipart>=0.0.27",
+    "instructor>=1.12.0",
+    "httpx>=0.28.1",
+    "groq>=1.2.0",
+]
+# Legacy Streamlit UI (app.py) and offline eval/notebook plotting.
+ui = [
+    "streamlit>=1.56.0",
     "matplotlib>=3.11.0",
-    "python-jose>=3.5.0",
-    "passlib>=1.7.4",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -51,3 +62,14 @@ dev = [
     "ipykernel>=7.3.0",
     "notebook>=7.6.0",
 ]
+
+# Nothing in this codebase uses a GPU (no .to("cuda") anywhere) — route torch
+# to PyTorch's CPU-only wheel index so we don't pull the whole CUDA runtime
+# (multiple GB of nvidia-*-cu12 packages) for a model that only ever runs on CPU.
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
