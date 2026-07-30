@@ -13,7 +13,8 @@ export async function POST(req: NextRequest) {
   const timeoutId = setTimeout(() => controller.abort(), 300_000); // 5 min for heavy PDFs
 
   try {
-    const res = await fetch("http://localhost:8003/api/ingest", {
+    const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8003";
+    const res = await fetch(`${backendUrl}/api/ingest`, {
       method: "POST",
       body: formData,
       headers: cookieHeader ? { Cookie: cookieHeader } : {},

@@ -35,7 +35,7 @@ from generation.llm_client import (
     get_llm_response, reformulate_query, get_llm_response_stream,
     is_arabic, translate_query,
 )
-from ingestion.embedder import init_db, test_connection, get_stats, embed_chunks, upsert_chunks
+from ingestion.embedder import init_db, test_connection, get_stats, embed_chunks, upsert_chunks, get_model
 from config.settings import (
     LLM_PROVIDER, LLM_MODEL,
     DATA_RAW_FR_DIR, DATA_RAW_AR_DIR, DATA_RAW_OTHERS_DIR,
@@ -70,6 +70,11 @@ async def lifespan(app: FastAPI):
     init_db()   # applique ALTER TABLE ADD COLUMN theme si absent
     init_table()
     init_users_table()
+    # Load eagerly here (blocking, ~1-2 min cold start) instead of lazily on
+    # the first chat request — get_model() is a synchronous call that blocks
+    # uvicorn's whole event loop while it runs; better that happens at
+    # startup than mid-request, silently timing out a real user's message.
+    get_model()
     _retriever = HybridRetriever()
     logger.success(
         f"API prete  |  corpus={_retriever.bm25.corpus_size} chunks  "

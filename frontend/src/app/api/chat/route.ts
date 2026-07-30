@@ -27,7 +27,8 @@ export async function POST(req: Request) {
 
   let upstream: Response;
   try {
-    upstream = await fetch("http://localhost:8003/api/chat/stream", {
+    const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8003";
+    upstream = await fetch(`${backendUrl}/api/chat/stream`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question, langue: null, top_k: 20, top_n: 15, history }),
