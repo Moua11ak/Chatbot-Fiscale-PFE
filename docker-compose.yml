@@ -1,0 +1,61 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      # Without this, sentence-transformers still calls HF Hub's API on
+      # every startup to check for a newer revision, even with a full local
+      # cache — adding a slow (or, if the container's network is flaky,
+      # very slow) round trip for zero benefit here. This forces it to use
+      # only what's already in the hf_cache volume.
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    volumes:
+      # Persist the downloaded embedding model across container restarts —
+      # without this, every fresh container re-downloads ~2GB from HF Hub.
+      - hf_cache:/home/appuser/.cache/huggingface
+      # GET /api/documents/{file} serves the original PDF straight off disk
+      # for citation viewing — separate from the embedded text in Postgres.
+      # Mounted read-only at the lowercase path config/settings.py expects;
+      # the real folder on disk is "Data" (capitalized), which only matches
+      # by accident on case-insensitive Windows/WSL filesystems.
+      - ./Data/raw:/app/data/raw:ro
+    restart: unless-stopped
+    # Uncomment to hit the backend directly (bypassing nginx/frontend)
+    # while debugging locally:
+    # ports:
+    #   - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Needed at build time too: next.config.ts's rewrites() is resolved
+        # during `npm run build`, not re-read at container startup.
+        BACKEND_URL: http://backend:8000
+    environment:
+      # Compose gives every service a DNS name matching its key below —
+      # "backend" resolves to the backend container on the shared network.
+      # This copy is for the two route handlers (api/chat, api/ingest) that
+      # read process.env.BACKEND_URL live, at request time.
+      BACKEND_URL: http://backend:8000
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "8080:80"
+    depends_on:
+      - frontend
+    restart: unless-stopped
+
+volumes:
+  hf_cache:

@@ -1,0 +1,35 @@
+# Version control / IDE
+.git/
+.vscode/
+.idea/
+
+# Secrets — passed in at runtime via env_file, never baked into the image
+.env
+*.env
+
+# Python environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# Frontend (built by its own Dockerfile, separate context)
+frontend/node_modules/
+frontend/.next/
+
+# Project data & artifacts not needed by the running API
+Data/
+notebooks/
+evaluation/
+scripts/
+tests/
+storage/__pycache__/
+*.faiss
+*.index
+*.db
+*.png
+
+# Docs
+README.md
