@@ -7,10 +7,10 @@ import ReactMarkdown from "react-markdown";
 import {
   ArrowUp, Plus, ChevronLeft, ChevronRight, HelpCircle,
   FileText, Copy, ThumbsUp, ThumbsDown, RotateCw, ArrowLeft, Trash2,
-  Download, X,
+  Download, X, SlidersHorizontal, ChevronDown, Check,
 } from "lucide-react";
 import clsx from "clsx";
-import { getHealth, getMe, prepareChat, type ChunkInfo } from "@/lib/api";
+import { getHealth, getMe, getThemes, prepareChat, type ChunkInfo } from "@/lib/api";
 import { askPuterStream } from "@/lib/puter";
 import { ColumnWhite, ColumnNavy } from "@/components/Logos";
 import { AxisSeam } from "@/components/Motifs";
@@ -46,6 +46,7 @@ type StoredConversation = {
 
 const STORAGE_KEY = "dgi-chat-history-v1";
 const PROVIDER_KEY = "dgi-chat-provider-v1";
+const THEME_KEY = "dgi-chat-theme-v1";
 const MAX_CONVERSATIONS = 50;
 
 function loadHistory(): { conversations: StoredConversation[]; activeId: string | null } {
@@ -109,6 +110,8 @@ function ChatPageInner() {
   const [pdfPanel, setPdfPanel]   = useState<{ url: string; name: string } | null>(null);
   const [provider, setProvider]   = useState<Provider>("groq");
   const [puterLoading, setPuterLoading] = useState(false);
+  const [themes, setThemes]             = useState<string[]>([]);
+  const [selectedTheme, setSelectedTheme] = useState<string | null>(null);
 
   useEffect(() => {
     const stored = typeof window !== "undefined" ? localStorage.getItem(PROVIDER_KEY) : null;
@@ -118,6 +121,22 @@ function ChatPageInner() {
   useEffect(() => {
     localStorage.setItem(PROVIDER_KEY, provider);
   }, [provider]);
+
+  useEffect(() => {
+    const stored = typeof window !== "undefined" ? localStorage.getItem(THEME_KEY) : null;
+    if (stored) setSelectedTheme(stored);
+  }, []);
+
+  useEffect(() => {
+    if (selectedTheme) localStorage.setItem(THEME_KEY, selectedTheme);
+    else localStorage.removeItem(THEME_KEY);
+  }, [selectedTheme]);
+
+  // Fetched fresh on every page load — always reflects whatever themes
+  // currently exist in the corpus, no stale/hardcoded list to maintain.
+  useEffect(() => {
+    getThemes().then(setThemes).catch(() => setThemes([]));
+  }, []);
 
   const [history, setHistory]               = useState<StoredConversation[]>([]);
   const [activeId, setActiveIdState]        = useState<string | null>(null);
@@ -243,7 +262,7 @@ function ChatPageInner() {
     if (provider === "puter") {
       sendPuter(q);
     } else {
-      sendMessage({ text: q });
+      sendMessage({ text: q }, { body: { theme: selectedTheme } });
     }
   }
 
@@ -277,7 +296,7 @@ function ChatPageInner() {
     };
 
     try {
-      const prep = await prepareChat({ question, history: apiHistory, top_k: 20, top_n: 15 });
+      const prep = await prepareChat({ question, history: apiHistory, theme: selectedTheme, top_k: 20, top_n: 15 });
 
       setStreamingStatus(isAr ? "توليد الإجابة (Kimi K2 · Puter)…" : "Génération de la réponse (Kimi K2 · Puter)...");
 
@@ -425,6 +444,9 @@ function ChatPageInner() {
           onSend={() => send()}
           textareaRef={textareaRef}
           disabled={isLoading}
+          themes={themes}
+          selectedTheme={selectedTheme}
+          onThemeChange={setSelectedTheme}
         />
       </main>
 
@@ -1061,6 +1083,7 @@ function ThinkingState({ status, lang }: { status: string; lang: Lang }) {
 
 function Composer({
   lang, value, onChange, onKeyDown, onSend, textareaRef, disabled,
+  themes, selectedTheme, onThemeChange,
 }: {
   lang: Lang;
   value: string;
@@ -1069,11 +1092,14 @@ function Composer({
   onSend: () => void;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   disabled: boolean;
+  themes: string[];
+  selectedTheme: string | null;
+  onThemeChange: (t: string | null) => void;
 }) {
   const isAr = lang === "ar";
   return (
     <div className="relative z-10 max-w-[800px] mx-auto w-full px-7 pt-4 pb-6">
-      <div className="flex items-end gap-1.5 bg-white border border-navy-900/10 rounded-3xl px-3.5 py-2 shadow-[0_4px_16px_rgba(0,0,0,0.2)] transition-all focus-within:border-navy-700">
+      <div className="flex flex-col gap-1 bg-white border border-navy-900/10 rounded-3xl px-3.5 py-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.2)] transition-all focus-within:border-navy-700">
         <textarea
           ref={textareaRef as unknown as React.Ref<HTMLTextAreaElement>}
           value={value}
@@ -1082,23 +1108,102 @@ function Composer({
           placeholder={isAr ? "اطرح سؤالك حول الضرائب…" : "Posez votre question sur les impôts…"}
           rows={1}
           disabled={disabled}
-          className="flex-1 bg-transparent border-0 outline-none resize-none text-[15px] leading-[1.5] text-navy-900 placeholder-grey-400 py-2 px-1 max-h-[160px] min-h-[24px]"
+          className="flex-1 bg-transparent border-0 outline-none focus-visible:shadow-none resize-none text-[15px] leading-[1.5] text-navy-900 placeholder-grey-400 py-1 px-1 max-h-[160px] min-h-[24px]"
           dir="auto"
         />
-        <button
-          onClick={onSend}
-          disabled={disabled || !value.trim()}
-          aria-label={isAr ? "إرسال" : "Envoyer"}
-          className="w-[38px] h-[38px] rounded-full bg-navy-700 hover:bg-navy-600 active:scale-95 text-white flex items-center justify-center transition-all disabled:bg-grey-200 disabled:text-grey-400 disabled:cursor-not-allowed flex-shrink-0"
-        >
-          <ArrowUp size={16} strokeWidth={2.5} />
-        </button>
+        <div className="flex items-end justify-between gap-2">
+          <ThemeFilter lang={lang} themes={themes} selected={selectedTheme} onChange={onThemeChange} />
+          <button
+            onClick={onSend}
+            disabled={disabled || !value.trim()}
+            aria-label={isAr ? "إرسال" : "Envoyer"}
+            className="w-[38px] h-[38px] rounded-full bg-navy-700 hover:bg-navy-600 active:scale-95 text-white flex items-center justify-center transition-all disabled:bg-grey-200 disabled:text-grey-400 disabled:cursor-not-allowed flex-shrink-0"
+          >
+            <ArrowUp size={16} strokeWidth={2.5} />
+          </button>
+        </div>
       </div>
       <p className="text-center text-[11px] text-white/55 mt-2.5 leading-relaxed">
         {isAr
           ? "هذه الأداة تجريبية — تحقق دائماً من الإجابات مع خبير في المركز الدولي للصواب الجبائي (CIFD)"
           : "Outil expérimental — vérifiez toujours les réponses avec un expert de la CIFD"}
       </p>
+    </div>
+  );
+}
+
+// ── Theme filter ───────────────────────────────────────────────────────────
+// Opens upward — the composer sits at the bottom of the viewport, so a
+// downward dropdown would risk being clipped by the window edge.
+
+function ThemeFilter({
+  lang, themes, selected, onChange,
+}: {
+  lang: Lang;
+  themes: string[];
+  selected: string | null;
+  onChange: (t: string | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const isAr = lang === "ar";
+
+  useEffect(() => {
+    function onClickOutside(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, []);
+
+  if (themes.length === 0) return <div />;
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={clsx(
+          "flex items-center gap-1.5 pl-2.5 pr-2 py-1.5 rounded-full border text-[12.5px] font-semibold transition-colors",
+          selected
+            ? "bg-navy-050 border-navy-300 text-navy-800"
+            : "bg-transparent border-navy-900/12 text-grey-500 hover:border-navy-900/25 hover:text-grey-700"
+        )}
+      >
+        <SlidersHorizontal size={12} />
+        <span className="max-w-[140px] truncate">
+          {selected ?? (isAr ? "تصفية" : "Filtres")}
+        </span>
+        <ChevronDown size={12} className={clsx("transition-transform", open && "rotate-180")} />
+      </button>
+
+      {open && (
+        <div
+          className={clsx(
+            "absolute bottom-[calc(100%+8px)] w-56 max-h-[280px] overflow-y-auto bg-white border border-navy-900/10 rounded-xl shadow-3 py-1.5 z-20",
+            isAr ? "right-0" : "left-0"
+          )}
+        >
+          <button
+            onClick={() => { onChange(null); setOpen(false); }}
+            className="w-full flex items-center justify-between px-4 py-2.5 text-[13px] text-navy-800 hover:bg-navy-050 transition-colors"
+          >
+            {isAr ? "كل المواضيع" : "Tous les thèmes"}
+            {!selected && <Check size={13} className="text-navy-700" />}
+          </button>
+          <div className="border-t border-navy-900/[0.06] my-1" />
+          {themes.map((t) => (
+            <button
+              key={t}
+              onClick={() => { onChange(t); setOpen(false); }}
+              className="w-full flex items-center justify-between px-4 py-2.5 text-[13px] text-navy-800 hover:bg-navy-050 transition-colors"
+            >
+              <span className="truncate">{t}</span>
+              {selected === t && <Check size={13} className="text-navy-700 flex-shrink-0" />}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

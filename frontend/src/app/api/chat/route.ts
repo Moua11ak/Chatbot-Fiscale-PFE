@@ -17,7 +17,7 @@ function extractText(msg: UIMessage): string {
 }
 
 export async function POST(req: Request) {
-  const { messages } = await req.json() as { messages: UIMessage[] };
+  const { messages, theme } = await req.json() as { messages: UIMessage[]; theme?: string | null };
 
   const question = extractText(messages[messages.length - 1]);
   const history = messages.slice(-7, -1).map((m) => ({
@@ -34,7 +34,7 @@ export async function POST(req: Request) {
         "Content-Type": "application/json",
         Cookie: req.headers.get("cookie") ?? "",
       },
-      body: JSON.stringify({ question, langue: null, top_k: 20, top_n: 15, history }),
+      body: JSON.stringify({ question, langue: null, theme: theme || null, top_k: 20, top_n: 15, history }),
       signal: AbortSignal.timeout(120_000),
     });
   } catch {

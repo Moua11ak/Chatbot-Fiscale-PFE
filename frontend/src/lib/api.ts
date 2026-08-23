@@ -116,6 +116,7 @@ export interface PrepareResponse {
 export async function prepareChat(params: {
   question: string;
   langue?: string | null;
+  theme?: string | null;
   top_k?: number;
   top_n?: number;
   history?: HistoryMessage[];

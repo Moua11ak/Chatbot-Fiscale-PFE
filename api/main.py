@@ -826,7 +826,7 @@ def delete_document_endpoint(source_file: str, _: dict = Depends(require_admin))
 
 
 @app.get("/api/themes")
-def get_themes(_: dict = Depends(require_admin)):
+def get_themes(_: dict = Depends(require_authenticated)):
     """Retourne la liste des thèmes distincts indexés dans le corpus."""
     from ingestion.embedder import get_connection
     try:
