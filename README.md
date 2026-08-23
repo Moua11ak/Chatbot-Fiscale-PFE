@@ -554,4 +554,9 @@ RAGAS metrics measured: faithfulness, answer relevancy, context precision, conte
 
 ---
 
+
+cd "/mnt/c/Users/abdal/OneDrive/Bureau/DGI RAG/Chatbot-Fiscale-PFE"
+docker compose up -d          # only if the stack isn't already running
+~/cloudflared tunnel --url http://localhost:8080
+
 *Built with the support of the GIZ modernisation programme for DGI Tunisia.*
