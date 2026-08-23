@@ -11,6 +11,7 @@ export interface UserResponse {
   created_at: string;
   approved_at: string | null;
   approved_by: string | null;
+  admin_requested_at: string | null;
 }
 
 export interface MeResponse {
@@ -18,6 +19,7 @@ export interface MeResponse {
   email: string;
   name: string;
   role: string;
+  admin_requested_at: string | null;
 }
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -89,6 +91,7 @@ export async function postChat(params: {
   const res = await fetch(`${API_BASE}/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    credentials: "include",
     body: JSON.stringify(params),
   });
   if (!res.ok) {
@@ -120,6 +123,7 @@ export async function prepareChat(params: {
   const res = await fetch(`${API_BASE}/chat/prepare`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    credentials: "include",
     body: JSON.stringify(params),
   });
   if (!res.ok) {
@@ -198,6 +202,29 @@ export async function logout(): Promise<void> {
   await fetch(`${API_BASE}/auth/logout`, { method: "POST", credentials: "include" });
 }
 
+export async function signup(params: { email: string; name: string; password: string }): Promise<{ ok: boolean; message: string }> {
+  const res = await fetch(`${API_BASE}/auth/signup`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail ?? `Erreur ${res.status}`);
+  return data;
+}
+
+export async function verifyEmail(token: string): Promise<{ ok: boolean; role: string; name: string }> {
+  const res = await fetch(`${API_BASE}/auth/verify-email`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ token }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail ?? `Erreur ${res.status}`);
+  return data;
+}
+
 // ── User management API (super_admin) ─────────────────────────────────────
 
 export async function listUsers(): Promise<UserResponse[]> {
@@ -226,4 +253,25 @@ export async function disableUser(userId: number): Promise<void> {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail ?? `Erreur ${res.status}`);
   }
+}
+
+export async function promoteUser(userId: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/admin/users/${userId}/promote`, {
+    method: "PATCH",
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail ?? `Erreur ${res.status}`);
+  }
+}
+
+export async function requestAdminAccess(): Promise<{ ok: boolean; message: string }> {
+  const res = await fetch(`${API_BASE}/auth/request-admin`, {
+    method: "POST",
+    credentials: "include",
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail ?? `Erreur ${res.status}`);
+  return data;
 }

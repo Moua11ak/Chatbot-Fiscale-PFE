@@ -4,14 +4,19 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
   Upload, FileText, RefreshCw, CheckCircle, AlertCircle, Clock,
-  Database, BookOpen, Star, ArrowLeft, Trash2, LogOut, Users,
+  Database, BookOpen, Star, ArrowLeft, Trash2, LogOut, Users, ShieldAlert,
 } from "lucide-react";
 import clsx from "clsx";
-import { getStats, getLogs, annotateLog, exportRAGAS, deleteDocument, getThemes, getMe, logout } from "@/lib/api";
+import {
+  getStats, getLogs, annotateLog, exportRAGAS, deleteDocument, getThemes, getMe, logout,
+  requestAdminAccess,
+} from "@/lib/api";
 import type { LogEntry, StatsResponse, MeResponse } from "@/lib/api";
 import { LogoDgiFull } from "@/components/Logos";
 
 type Tab = "corpus" | "logs";
+
+const ALLOWED_DOMAINS = ["finances.gov.tn", "impots.gov.tn", "douane.gov.tn", "giz.de"];
 
 export default function AdminPage() {
   const router = useRouter();
@@ -36,11 +41,24 @@ export default function AdminPage() {
 
   useEffect(() => { refreshStats(); }, [refreshStats]);
   useEffect(() => { if (tab === "logs") refreshLogs(); }, [tab, refreshLogs]);
-  useEffect(() => { getMe().then(setMe).catch(() => setMe(null)); }, []);
+  useEffect(() => {
+    getMe().then(setMe).catch(() => router.replace("/admin/login"));
+  }, [router]);
 
   async function handleLogout() {
     await logout();
     router.push("/admin/login");
+  }
+
+  if (me && me.role === "user") {
+    return (
+      <div className="min-h-screen flex flex-col bg-paper">
+        <AdminHeader me={me} onLogout={handleLogout} />
+        <main className="flex-1 flex items-center justify-center px-8 py-16">
+          <AccessRequestPanel me={me} />
+        </main>
+      </div>
+    );
   }
 
   return (
@@ -146,6 +164,69 @@ function AdminHeader({ me, onLogout }: { me: MeResponse | null; onLogout: () => 
         </div>
       </div>
     </header>
+  );
+}
+
+// ── Access request panel (role=user visiting /admin) ────────────────────────
+
+function AccessRequestPanel({ me }: { me: MeResponse }) {
+  const [requestedAt, setRequestedAt] = useState(me.admin_requested_at);
+  const [loading, setLoading]         = useState(false);
+  const [error, setError]             = useState("");
+
+  const domain = me.email.split("@")[1]?.toLowerCase() ?? "";
+  const eligible = ALLOWED_DOMAINS.includes(domain);
+
+  async function handleRequest() {
+    setLoading(true);
+    setError("");
+    try {
+      await requestAdminAccess();
+      setRequestedAt(new Date().toISOString());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur lors de la demande");
+    }
+    setLoading(false);
+  }
+
+  return (
+    <div className="w-full max-w-[460px] bg-white rounded-2xl border border-navy-900/10 shadow-2 p-8 text-center space-y-4">
+      <div className="w-14 h-14 rounded-full bg-navy-050 flex items-center justify-center mx-auto">
+        <ShieldAlert size={26} className="text-navy-700" />
+      </div>
+      <h1 className="text-[20px] font-bold text-navy-900">Accès administrateur requis</h1>
+      <p className="text-[14px] text-grey-600 leading-relaxed">
+        Votre compte (<strong>{me.email}</strong>) dispose de l&apos;accès à l&apos;assistant fiscal,
+        mais pas au panneau d&apos;administration.
+      </p>
+
+      {requestedAt ? (
+        <div className="flex items-center gap-2.5 text-sm text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-lg px-4 py-3 text-left">
+          <CheckCircle size={16} className="flex-shrink-0" />
+          Demande envoyée le {new Date(requestedAt).toLocaleDateString("fr-TN")} — vous serez notifié par email dès validation.
+        </div>
+      ) : eligible ? (
+        <>
+          <button
+            onClick={handleRequest}
+            disabled={loading}
+            className="w-full inline-flex items-center justify-center gap-2 text-[14px] font-semibold text-white bg-navy-700 hover:bg-navy-600 disabled:opacity-50 px-5 py-3 rounded-lg transition-colors shadow-1"
+          >
+            {loading ? "Envoi…" : "Demander l'accès administrateur"}
+          </button>
+          {error && (
+            <div className="flex items-center gap-2 text-sm text-red-700 bg-red-50 border border-red-100 rounded-lg px-4 py-3 text-left">
+              <AlertCircle size={14} className="flex-shrink-0" />
+              {error}
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="text-[13px] text-grey-500 bg-grey-050 border border-navy-900/10 rounded-lg px-4 py-3">
+          L&apos;accès administrateur est réservé aux domaines institutionnels. Contactez votre responsable si vous pensez devoir y avoir accès.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -461,7 +542,7 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
       {modalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center px-4"
-          style={{ background: "rgba(31,46,84,0.55)", backdropFilter: "blur(6px)" }}
+          style={{ background: "rgba(18,37,72,0.55)", backdropFilter: "blur(6px)" }}
           onClick={() => { setModalOpen(false); setPendingFile(null); }}
         >
           <div
@@ -577,7 +658,7 @@ function CorpusTab({ stats, loading, onRefreshStats }: {
       {confirmDelete && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center px-4"
-          style={{ background: "rgba(31,46,84,0.55)", backdropFilter: "blur(6px)" }}
+          style={{ background: "rgba(18,37,72,0.55)", backdropFilter: "blur(6px)" }}
           onClick={() => !deleting && setConfirmDelete(null)}
         >
           <div

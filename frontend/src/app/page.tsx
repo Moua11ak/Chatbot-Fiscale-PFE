@@ -2,9 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, User, Building2, Briefcase, BookOpen, X } from "lucide-react";
+import { ArrowRight, X, ChevronDown, LogOut } from "lucide-react";
 import clsx from "clsx";
 import { LogoDgiFull, LogoDgiWhite, ColumnWhite, ColumnNavy } from "@/components/Logos";
+import { Colonnade, StepRuler } from "@/components/Motifs";
+import { IconIdCard, IconColonnade, IconBriefcaseGear, IconOpenBook } from "@/components/FiscalIcons";
+import { getMe, logout, type MeResponse } from "@/lib/api";
 
 type Lang = "fr" | "ar";
 
@@ -13,6 +16,7 @@ type Lang = "fr" | "ar";
 export default function LandingPage() {
   const [lang, setLang]   = useState<Lang>("fr");
   const [stage, setStage] = useState<"idle" | "name">("idle");
+  const [me, setMe]       = useState<MeResponse | null>(null);
   const router            = useRouter();
   const isAr              = lang === "ar";
 
@@ -20,6 +24,15 @@ export default function LandingPage() {
     document.documentElement.lang = lang;
     document.documentElement.dir  = isAr ? "rtl" : "ltr";
   }, [lang, isAr]);
+
+  useEffect(() => {
+    getMe().then(setMe).catch(() => setMe(null));
+  }, []);
+
+  async function handleLogout() {
+    await logout();
+    setMe(null);
+  }
 
   function openChat(name?: string) {
     const params = new URLSearchParams({ lang });
@@ -29,7 +42,7 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-paper">
-      <Header lang={lang} setLang={setLang} />
+      <Header lang={lang} setLang={setLang} me={me} onLogout={handleLogout} />
       <Hero    lang={lang} onAsk={() => setStage("name")} />
       <HowItWorks lang={lang} />
       <Audience   lang={lang} onAsk={() => setStage("name")} />
@@ -49,7 +62,9 @@ export default function LandingPage() {
 
 // ── Header ─────────────────────────────────────────────────────────────────
 
-function Header({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
+function Header({ lang, setLang, me, onLogout }: {
+  lang: Lang; setLang: (l: Lang) => void; me: MeResponse | null; onLogout: () => void;
+}) {
   const isAr = lang === "ar";
   return (
     <header className="bg-paper border-b border-navy-900/10">
@@ -64,9 +79,19 @@ function Header({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
           <a href="#audience" className="text-[14px] font-medium text-grey-700 hover:text-navy-800 transition-colors">
             {isAr ? "لمن" : "Pour qui"}
           </a>
-          <a href="/admin"    className="text-[14px] font-medium text-grey-700 hover:text-navy-800 transition-colors">
+          <a href="/admin" className="text-[14px] font-medium text-grey-700 hover:text-navy-800 transition-colors">
             {isAr ? "إدارة" : "Administration"}
           </a>
+          {me ? (
+            <UserMenu me={me} lang={lang} onLogout={onLogout} />
+          ) : (
+            <a
+              href="/login"
+              className="text-[13px] font-semibold text-white bg-navy-700 hover:bg-navy-600 rounded-full px-4 py-2 transition-colors"
+            >
+              {isAr ? "تسجيل الدخول" : "Connexion"}
+            </a>
+          )}
           <div className={clsx(
             "flex items-center gap-2",
             isAr ? "pr-5 mr-2 border-r border-navy-900/15" : "pl-5 ml-2 border-l border-navy-900/15"
@@ -87,6 +112,63 @@ function Header({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
   );
 }
 
+// ── User menu (avatar pill + dropdown) ────────────────────────────────────
+
+function UserMenu({ me, lang, onLogout }: { me: MeResponse; lang: Lang; onLogout: () => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const isAr = lang === "ar";
+  const spaceHref = me.role === "user" ? "/chat" : "/admin";
+  const initial = (me.name || me.email || "?").trim().charAt(0).toUpperCase();
+
+  useEffect(() => {
+    function onClickOutside(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, []);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex items-center gap-2 pl-1.5 pr-2.5 py-1.5 rounded-full border border-navy-900/12 hover:bg-navy-050 transition-colors"
+      >
+        <span className="w-7 h-7 rounded-full bg-navy-700 text-white text-[12px] font-bold flex items-center justify-center flex-shrink-0">
+          {initial}
+        </span>
+        <span className="text-[13px] font-semibold text-navy-800 max-w-[110px] truncate">{me.name}</span>
+        <ChevronDown size={14} className={clsx("text-grey-500 transition-transform flex-shrink-0", open && "rotate-180")} />
+      </button>
+
+      {open && (
+        <div
+          className={clsx(
+            "absolute top-[calc(100%+8px)] w-48 bg-white border border-navy-900/10 rounded-xl shadow-3 py-1.5 z-20",
+            isAr ? "left-0" : "right-0"
+          )}
+        >
+          <a
+            href={spaceHref}
+            className="block px-4 py-2.5 text-[13px] font-medium text-navy-800 hover:bg-navy-050 transition-colors"
+          >
+            {isAr ? "مساحتي" : "Mon espace"}
+          </a>
+          <button
+            onClick={onLogout}
+            className="w-full text-left px-4 py-2.5 text-[13px] font-medium text-red-600 hover:bg-red-50 transition-colors flex items-center gap-2"
+          >
+            <LogOut size={13} />
+            {isAr ? "تسجيل الخروج" : "Déconnexion"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Hero ───────────────────────────────────────────────────────────────────
 
 function Hero({ lang, onAsk }: { lang: Lang; onAsk: () => void }) {
@@ -94,6 +176,7 @@ function Hero({ lang, onAsk }: { lang: Lang; onAsk: () => void }) {
   return (
     <section className="relative overflow-hidden dgi-hero-bg text-white">
       <ColumnWhite size={1000} className="dgi-watermark" />
+      <Colonnade tone="onNavy" className="absolute inset-x-0 bottom-0 h-9 md:h-11 w-full" />
       <div className="relative z-10 max-w-[1200px] mx-auto px-8 py-24 md:py-28">
         <div className={clsx("eyebrow eyebrow-on-navy mb-7", isAr && "tracking-[0.06em]")}>
           {isAr ? "خدمة رسمية · مركز الإعلام الجبائي عن بعد" : "Service officiel · Centre d'Information Fiscale à Distance"}
@@ -196,6 +279,7 @@ function HowItWorks({ lang }: { lang: Lang }) {
         )}>
           {isAr ? "ثلاث خطوات بسيطة." : "Trois étapes simples."}
         </h2>
+        <StepRuler count={3} className="hidden md:block mb-3" />
         <div className="grid md:grid-cols-3 gap-12">
           {steps.map((s) => (
             <div key={s.n}>
@@ -216,16 +300,16 @@ function Audience({ lang, onAsk }: { lang: Lang; onAsk: () => void }) {
   const isAr = lang === "ar";
   const items = isAr
     ? [
-        { Icon: User,      t: "الأفراد",        d: "تصريحات سنوية، خصم على المنبع، الجواز الضريبي.",  ex: ["كيف أصرّح بدخلي؟", "ما هي التخفيضات الممكنة؟"] },
-        { Icon: Building2, t: "المؤسسات",      d: "ضريبة الشركات، الأداء على القيمة المضافة، السلف.", ex: ["نسبة الضريبة على الشركات", "تصريح الأداء على القيمة المضافة"] },
-        { Icon: Briefcase, t: "المهن الحرة",   d: "النظام التقديري، المحاسبة المبسطة.",              ex: ["شروط النظام التقديري", "النشاط غير الخاضع للأداء"] },
-        { Icon: BookOpen,  t: "الطلبة والباحثين", d: "النصوص، الدراسات، الإحصائيات.",                 ex: ["شرح الفصل ٢٣", "إحصائيات ٢٠٢٤"] },
+        { Icon: IconIdCard,       t: "الأفراد",        d: "تصريحات سنوية، خصم على المنبع، الجواز الضريبي.",  ex: ["كيف أصرّح بدخلي؟", "ما هي التخفيضات الممكنة؟"] },
+        { Icon: IconColonnade,    t: "المؤسسات",      d: "ضريبة الشركات، الأداء على القيمة المضافة، السلف.", ex: ["نسبة الضريبة على الشركات", "تصريح الأداء على القيمة المضافة"] },
+        { Icon: IconBriefcaseGear, t: "المهن الحرة",   d: "النظام التقديري، المحاسبة المبسطة.",              ex: ["شروط النظام التقديري", "النشاط غير الخاضع للأداء"] },
+        { Icon: IconOpenBook,     t: "الطلبة والباحثين", d: "النصوص، الدراسات، الإحصائيات.",                 ex: ["شرح الفصل ٢٣", "إحصائيات ٢٠٢٤"] },
       ]
     : [
-        { Icon: User,      t: "Particuliers",         d: "Déclarations annuelles, retenue à la source, attestations.", ex: ["Comment déclarer mes revenus ?", "Quelles déductions possibles ?"] },
-        { Icon: Building2, t: "Entreprises",          d: "IS, TVA, acomptes provisionnels, obligations.",                ex: ["Taux de l'IS", "Déclaration TVA mensuelle"] },
-        { Icon: Briefcase, t: "Professions libérales", d: "Régime forfaitaire, comptabilité simplifiée.",                ex: ["Conditions du forfait", "Activités non imposables"] },
-        { Icon: BookOpen,  t: "Étudiants & chercheurs", d: "Textes, notes communes, statistiques.",                      ex: ["Article 23 expliqué", "Statistiques fiscales 2024"] },
+        { Icon: IconIdCard,       t: "Particuliers",         d: "Déclarations annuelles, retenue à la source, attestations.", ex: ["Comment déclarer mes revenus ?", "Quelles déductions possibles ?"] },
+        { Icon: IconColonnade,    t: "Entreprises",          d: "IS, TVA, acomptes provisionnels, obligations.",                ex: ["Taux de l'IS", "Déclaration TVA mensuelle"] },
+        { Icon: IconBriefcaseGear, t: "Professions libérales", d: "Régime forfaitaire, comptabilité simplifiée.",                ex: ["Conditions du forfait", "Activités non imposables"] },
+        { Icon: IconOpenBook,     t: "Étudiants & chercheurs", d: "Textes, notes communes, statistiques.",                      ex: ["Article 23 expliqué", "Statistiques fiscales 2024"] },
       ];
 
   return (
@@ -275,7 +359,8 @@ function Footer({ lang }: { lang: Lang }) {
   const isAr = lang === "ar";
   return (
     <footer className="bg-navy-800 text-white mt-auto">
-      <div className="max-w-[1200px] mx-auto px-8 pt-16 pb-6 grid grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr] gap-12">
+      <Colonnade tone="onNavy" className="h-6 w-full opacity-80" />
+      <div className="max-w-[1200px] mx-auto px-8 pt-14 pb-6 grid grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr] gap-12">
         <div className="flex flex-col gap-3">
           <LogoDgiWhite height={64} />
           <p className={clsx("text-[13px] leading-[1.6] text-white/78 max-w-[280px] m-0 mt-1", isAr && "font-arabic")}>
@@ -348,7 +433,7 @@ function NameDialog({ lang, onClose, onSubmit }: {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center px-4 dgi-fade-up"
-      style={{ background: "rgba(31,46,84,0.55)", backdropFilter: "blur(6px)" }}
+      style={{ background: "rgba(18,37,72,0.55)", backdropFilter: "blur(6px)" }}
       onClick={onClose}
     >
       <div

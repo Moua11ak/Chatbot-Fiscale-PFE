@@ -3,23 +3,25 @@
 import { Suspense, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  ChevronDown, HelpCircle, MessageSquare, Shield, BookOpen, Phone,
+  ChevronDown, HelpCircle, Phone, MessageSquare,
 } from "lucide-react";
 import clsx from "clsx";
 import { LogoDgiFull, ColumnNavy, ColumnWhite } from "@/components/Logos";
+import { Colonnade } from "@/components/Motifs";
+import { IconAssistant, IconShieldCheck, IconLockDot, IconCompass } from "@/components/FiscalIcons";
 
 type Lang = "fr" | "ar";
-type LucideIcon = typeof MessageSquare;
+type FaqIcon = typeof IconAssistant;
 
 interface FaqItem  { q: string; a: string; }
-interface FaqSection { cat: string; icon: LucideIcon; items: FaqItem[]; }
+interface FaqSection { cat: string; icon: FaqIcon; items: FaqItem[]; }
 
 // ── Content data ──────────────────────────────────────────────────────────────
 
 const FAQ_FR: FaqSection[] = [
   {
     cat: "L'assistant",
-    icon: MessageSquare,
+    icon: IconAssistant,
     items: [
       {
         q: "Qu'est-ce que l'Assistant Fiscal DGI ?",
@@ -41,7 +43,7 @@ const FAQ_FR: FaqSection[] = [
   },
   {
     cat: "Fiabilité & Sources",
-    icon: Shield,
+    icon: IconShieldCheck,
     items: [
       {
         q: "Les réponses sont-elles officielles ?",
@@ -63,7 +65,7 @@ const FAQ_FR: FaqSection[] = [
   },
   {
     cat: "Confidentialité",
-    icon: Shield,
+    icon: IconLockDot,
     items: [
       {
         q: "Mes questions sont-elles enregistrées ?",
@@ -77,7 +79,7 @@ const FAQ_FR: FaqSection[] = [
   },
   {
     cat: "Utilisation",
-    icon: BookOpen,
+    icon: IconCompass,
     items: [
       {
         q: "L'assistant remplace-t-il un conseiller fiscal ?",
@@ -98,7 +100,7 @@ const FAQ_FR: FaqSection[] = [
 const FAQ_AR: FaqSection[] = [
   {
     cat: "المساعد",
-    icon: MessageSquare,
+    icon: IconAssistant,
     items: [
       {
         q: "ما هو المساعد الجبائي للإدارة العامة للأداءات؟",
@@ -116,7 +118,7 @@ const FAQ_AR: FaqSection[] = [
   },
   {
     cat: "المصداقية والمصادر",
-    icon: Shield,
+    icon: IconShieldCheck,
     items: [
       {
         q: "هل الإجابات رسمية؟",
@@ -130,7 +132,7 @@ const FAQ_AR: FaqSection[] = [
   },
   {
     cat: "الخصوصية",
-    icon: Shield,
+    icon: IconLockDot,
     items: [
       {
         q: "هل يتم تسجيل أسئلتي؟",
@@ -140,7 +142,7 @@ const FAQ_AR: FaqSection[] = [
   },
   {
     cat: "الاستخدام",
-    icon: BookOpen,
+    icon: IconCompass,
     items: [
       {
         q: "هل يعوض المساعد مستشارًا جبائيًا؟",
@@ -229,6 +231,7 @@ function AideContent() {
           size={700}
           className="absolute -right-32 -top-40 opacity-[0.04] pointer-events-none select-none"
         />
+        <Colonnade tone="onPaper" className="absolute inset-x-0 bottom-0 h-7 w-full opacity-90" />
         <div className="relative z-10 max-w-[1100px] mx-auto px-8 py-16 md:py-20">
           <div className={clsx("flex items-center gap-3 mb-5", isAr && "flex-row-reverse")}>
             <div className="w-9 h-9 rounded-lg bg-navy-050 text-navy-700 flex items-center justify-center flex-shrink-0">
@@ -352,6 +355,7 @@ function ContactBanner({ isAr, lang }: { isAr: boolean; lang: Lang }) {
         size={600}
         className="absolute -right-16 -bottom-24 opacity-[0.05] pointer-events-none select-none"
       />
+      <Colonnade tone="onNavy" className="absolute inset-x-0 bottom-0 h-7 w-full opacity-90" />
       <div className="relative z-10 max-w-[1100px] mx-auto px-8 py-16 flex flex-col md:flex-row items-start md:items-center gap-10 justify-between">
         <div>
           <div className={clsx("eyebrow eyebrow-on-navy mb-3", isAr && "font-arabic")}>

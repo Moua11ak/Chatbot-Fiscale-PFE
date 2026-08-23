@@ -30,7 +30,10 @@ export async function POST(req: Request) {
     const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8003";
     upstream = await fetch(`${backendUrl}/api/chat/stream`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: req.headers.get("cookie") ?? "",
+      },
       body: JSON.stringify({ question, langue: null, top_k: 20, top_n: 15, history }),
       signal: AbortSignal.timeout(120_000),
     });

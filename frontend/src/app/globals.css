@@ -5,16 +5,16 @@
 @tailwind utilities;
 
 :root {
-  --dgi-navy-900: #1F2E54;
-  --dgi-navy-800: #243663;
-  --dgi-navy-700: #2A3D6B;
-  --dgi-navy-600: #364B7C;
-  --dgi-navy-500: #4A5F8F;
-  --dgi-navy-400: #6F82A8;
-  --dgi-navy-300: #A1AEC8;
-  --dgi-navy-200: #CCD4E2;
-  --dgi-navy-100: #E5EAF1;
-  --dgi-navy-050: #F1F4F9;
+  --dgi-navy-900: #122548;
+  --dgi-navy-800: #142B4C;
+  --dgi-navy-700: #17365A;
+  --dgi-navy-600: #234971;
+  --dgi-navy-500: #3B5F8B;
+  --dgi-navy-400: #5E7FA8;
+  --dgi-navy-300: #8CA7C9;
+  --dgi-navy-200: #B7C9E1;
+  --dgi-navy-100: #DAE5F1;
+  --dgi-navy-050: #EEF4FA;
 
   --dgi-gold-900: #6E5524;
   --dgi-gold-700: #97793A;
@@ -22,6 +22,16 @@
   --dgi-gold-500: #C9A968;
   --dgi-gold-300: #E3CEA0;
   --dgi-gold-100: #F5EBD4;
+
+  /* Signature Cyan — new secondary accent, reserved for the civic-skyline
+     motifs (Colonnade, StepRuler, AxisSeam) and their bespoke icons. Gold
+     stays the institutional accent everywhere else. */
+  --dgi-cyan-900: #062F3A;
+  --dgi-cyan-700: #0B6B85;
+  --dgi-cyan-600: #0E93B4;
+  --dgi-cyan-500: #2FC6EA;
+  --dgi-cyan-300: #7FE3F7;
+  --dgi-cyan-100: #DBF6FB;
 
   --paper:      #F6F4EE;
   --paper-warm: #EFEBDF;
@@ -43,7 +53,7 @@
 
   ::-webkit-scrollbar       { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: rgba(31,46,84,0.18); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb { background: rgba(18,37,72,0.18); border-radius: 99px; }
 
   :focus-visible {
     outline: none;

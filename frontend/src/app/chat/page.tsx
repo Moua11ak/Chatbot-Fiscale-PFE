@@ -10,9 +10,10 @@ import {
   Download, X,
 } from "lucide-react";
 import clsx from "clsx";
-import { getHealth, prepareChat, type ChunkInfo } from "@/lib/api";
+import { getHealth, getMe, prepareChat, type ChunkInfo } from "@/lib/api";
 import { askPuterStream } from "@/lib/puter";
 import { ColumnWhite, ColumnNavy } from "@/components/Logos";
+import { AxisSeam } from "@/components/Motifs";
 
 type Lang = "fr" | "ar";
 type Provider = "groq" | "puter";
@@ -159,6 +160,12 @@ function ChatPageInner() {
   useEffect(() => {
     getHealth().then((h) => setOnline(h.status === "ok")).catch(() => setOnline(false));
   }, []);
+
+  // Cookie can be present but expired/invalid — middleware only checks presence,
+  // so the backend's response is the real authority here.
+  useEffect(() => {
+    getMe().catch(() => router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`));
+  }, [router]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -845,7 +852,8 @@ function MessageBubble({
 
         {!isStreaming && chunksData && chunksData.chunks.length > 0 && (
           <>
-            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-300 mt-1 dgi-fade-up">
+            <AxisSeam tone="onNavy" className="w-full max-w-[220px] mt-1 dgi-fade-up" />
+            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-300 dgi-fade-up">
               {isAr ? "المصادر الرسمية" : "Sources officielles"}
             </div>
             <div className="grid sm:grid-cols-2 gap-2.5 dgi-fade-up">
@@ -990,7 +998,7 @@ function ConfirmDialog({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center px-4 dgi-fade-up"
-      style={{ background: "rgba(31,46,84,0.55)", backdropFilter: "blur(6px)" }}
+      style={{ background: "rgba(18,37,72,0.55)", backdropFilter: "blur(6px)" }}
       onClick={onCancel}
     >
       <div

@@ -6,16 +6,16 @@ const config: Config = {
     extend: {
       colors: {
         navy: {
-          "050": "#F1F4F9",
-          100: "#E5EAF1",
-          200: "#CCD4E2",
-          300: "#A1AEC8",
-          400: "#6F82A8",
-          500: "#4A5F8F",
-          600: "#364B7C",
-          700: "#2A3D6B",
-          800: "#243663",
-          900: "#1F2E54",
+          "050": "#EEF4FA",
+          100: "#DAE5F1",
+          200: "#B7C9E1",
+          300: "#8CA7C9",
+          400: "#5E7FA8",
+          500: "#3B5F8B",
+          600: "#234971",
+          700: "#17365A",
+          800: "#142B4C",
+          900: "#122548",
         },
         gold: {
           100: "#F5EBD4",
@@ -24,6 +24,17 @@ const config: Config = {
           600: "#B8964E",
           700: "#97793A",
           900: "#6E5524",
+        },
+        // Signature Cyan — new secondary accent from the civic-skyline pattern
+        // library, reserved for its motifs (Colonnade, StepRuler, AxisSeam).
+        // Gold remains the institutional accent everywhere else.
+        cyan: {
+          100: "#DBF6FB",
+          300: "#7FE3F7",
+          500: "#2FC6EA",
+          600: "#0E93B4",
+          700: "#0B6B85",
+          900: "#062F3A",
         },
         paper: {
           DEFAULT: "#F6F4EE",
@@ -53,10 +64,10 @@ const config: Config = {
         mono:   ["'JetBrains Mono'", "ui-monospace", "Menlo", "monospace"],
       },
       boxShadow: {
-        "1": "0 1px 2px rgba(31,46,84,0.06), 0 1px 1px rgba(31,46,84,0.04)",
-        "2": "0 4px 12px rgba(31,46,84,0.08), 0 1px 2px rgba(31,46,84,0.05)",
-        "3": "0 12px 32px rgba(31,46,84,0.12), 0 2px 6px rgba(31,46,84,0.06)",
-        "4": "0 24px 60px rgba(31,46,84,0.18), 0 4px 12px rgba(31,46,84,0.08)",
+        "1": "0 1px 2px rgba(18,37,72,0.06), 0 1px 1px rgba(18,37,72,0.04)",
+        "2": "0 4px 12px rgba(18,37,72,0.08), 0 1px 2px rgba(18,37,72,0.05)",
+        "3": "0 12px 32px rgba(18,37,72,0.12), 0 2px 6px rgba(18,37,72,0.06)",
+        "4": "0 24px 60px rgba(18,37,72,0.18), 0 4px 12px rgba(18,37,72,0.08)",
         "on-navy": "0 8px 32px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.08)",
       },
       borderRadius: {
@@ -68,7 +79,7 @@ const config: Config = {
       },
       backgroundImage: {
         "dgi-hero":
-          "radial-gradient(60% 50% at 70% 40%, #364B7C 0%, #2A3D6B 60%, #243663 100%)",
+          "radial-gradient(60% 50% at 70% 40%, #234971 0%, #17365A 60%, #142B4C 100%)",
       },
     },
   },

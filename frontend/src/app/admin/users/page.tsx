@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Users, CheckCircle, XCircle, Clock, ArrowLeft, RefreshCw, ShieldCheck } from "lucide-react";
+import { Users, CheckCircle, XCircle, Clock, ArrowLeft, RefreshCw, ShieldCheck, ShieldPlus } from "lucide-react";
 import clsx from "clsx";
 import { LogoDgiFull } from "@/components/Logos";
-import { listUsers, approveUser, disableUser } from "@/lib/api";
+import { listUsers, approveUser, disableUser, promoteUser } from "@/lib/api";
 import type { UserResponse } from "@/lib/api";
 
 export default function UsersPage() {
@@ -31,6 +31,14 @@ export default function UsersPage() {
     if (!confirm("Désactiver ce compte ?")) return;
     setActing(id);
     try { await disableUser(id); await refresh(); }
+    catch (err) { alert(err instanceof Error ? err.message : "Erreur"); }
+    setActing(null);
+  }
+
+  async function handlePromote(id: number) {
+    if (!confirm("Promouvoir ce compte administrateur ?")) return;
+    setActing(id);
+    try { await promoteUser(id); await refresh(); }
     catch (err) { alert(err instanceof Error ? err.message : "Erreur"); }
     setActing(null);
   }
@@ -119,6 +127,16 @@ export default function UsersPage() {
           ) : (
             active.map((u) => (
               <UserRow key={u.id} user={u} acting={acting === u.id}>
+                {u.role === "user" && u.admin_requested_at && (
+                  <button
+                    onClick={() => handlePromote(u.id)}
+                    disabled={acting === u.id}
+                    className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-white bg-navy-700 hover:bg-navy-600 disabled:opacity-50 px-3 py-1.5 rounded-md transition-colors"
+                  >
+                    <ShieldPlus size={12} />
+                    Promouvoir admin
+                  </button>
+                )}
                 <button
                   onClick={() => handleDisable(u.id)}
                   disabled={acting === u.id}
@@ -186,15 +204,22 @@ function UserRow({
       <div className="space-y-0.5 min-w-0">
         <p className="text-[14px] font-semibold text-navy-900 truncate">{user.name}</p>
         <p className="text-[12px] text-grey-500">{user.email}</p>
-        <div className="flex items-center gap-2 mt-1">
+        <div className="flex items-center gap-2 mt-1 flex-wrap">
           <span className={clsx(
             "text-[10px] font-bold px-2 py-0.5 rounded-full border",
             user.role === "super_admin"
               ? "bg-gold-100 text-gold-900 border-gold-300"
-              : "bg-navy-050 text-navy-700 border-navy-200"
+              : user.role === "admin"
+              ? "bg-navy-050 text-navy-700 border-navy-200"
+              : "bg-grey-050 text-grey-600 border-grey-200"
           )}>
-            {user.role === "super_admin" ? "Super admin" : "Admin"}
+            {user.role === "super_admin" ? "Super admin" : user.role === "admin" ? "Admin" : "Utilisateur"}
           </span>
+          {user.admin_requested_at && (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-amber-50 text-amber-700 border-amber-200">
+              Demande d&apos;accès admin
+            </span>
+          )}
           {user.approved_by && (
             <span className="text-[11px] text-grey-400">
               approuvé par {user.approved_by}
