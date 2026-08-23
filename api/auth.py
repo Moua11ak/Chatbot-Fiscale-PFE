@@ -2,6 +2,7 @@
 Authentification JWT — cookie httpOnly `admin_token`
 """
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -47,6 +48,10 @@ def is_domain_allowed(email: str) -> bool:
     return domain in ALLOWED_DOMAINS
 
 
+def generate_verification_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
 def _resolve_user(admin_token: Optional[str]) -> dict:
     if not admin_token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Non authentifié")
@@ -60,8 +65,20 @@ def _resolve_user(admin_token: Optional[str]) -> dict:
     return user
 
 
-def require_admin(admin_token: Optional[str] = Cookie(default=None)) -> dict:
+def require_authenticated(admin_token: Optional[str] = Cookie(default=None)) -> dict:
+    """Any active account, regardless of role — chat access, /auth/me."""
     return _resolve_user(admin_token)
+
+
+def require_admin(admin_token: Optional[str] = Cookie(default=None)) -> dict:
+    """Active account with admin panel access — role admin or super_admin."""
+    user = _resolve_user(admin_token)
+    if user["role"] not in ("admin", "super_admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Accès réservé aux administrateurs",
+        )
+    return user
 
 
 def require_super_admin(admin_token: Optional[str] = Cookie(default=None)) -> dict:

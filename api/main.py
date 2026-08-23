@@ -45,17 +45,22 @@ from api.schemas import (
     ChatRequest, ChatResponse, ChunkInfo, PrepareResponse,
     HealthResponse, StatsResponse,
     AnnotateRequest, LogEntry,
-    LoginRequest, RegisterRequest, MeResponse, UserResponse,
+    LoginRequest, RegisterRequest, VerifyEmailRequest, MeResponse, UserResponse,
 )
 from api.auth import (
-    hash_password, verify_password, create_token,
-    is_domain_allowed, require_admin, require_super_admin,
+    hash_password, verify_password, create_token, generate_verification_token,
+    is_domain_allowed, require_authenticated, require_admin, require_super_admin,
 )
-from api.mailer import notify_admin_pending_user, notify_user_approved, notify_user_disabled
+from api.mailer import (
+    notify_admin_pending_user, notify_user_approved, notify_user_disabled,
+    send_verification_email, notify_admin_upgrade_request, notify_user_promoted,
+)
 from storage.qa_log import init_table, log_qa, annotate, get_logs, export_ragas
 from storage.users import (
     init_users_table, create_user, get_user_by_email,
     list_users, update_user_status,
+    get_user_by_verification_token, verify_user_email,
+    request_admin_access, promote_to_admin,
 )
 
 # ── Singleton retriever ────────────────────────────────────────────────────────
@@ -203,7 +208,7 @@ def _retrieve_chunks(request: ChatRequest) -> Tuple[List[Dict], float]:
 # ── API Endpoints ─────────────────────────────────────────────────────────────
 
 @app.post("/api/chat", response_model=ChatResponse)
-def chat(request: ChatRequest):
+def chat(request: ChatRequest, _: dict = Depends(require_authenticated)):
     if _retriever is None:
         raise HTTPException(status_code=503, detail="Retriever non initialise")
 
@@ -286,7 +291,7 @@ _STREAM_HEADERS = {
 
 
 @app.post("/api/chat/stream")
-async def chat_stream(request: ChatRequest):
+async def chat_stream(request: ChatRequest, _: dict = Depends(require_authenticated)):
     """Streaming endpoint — emits Vercel AI SDK UI Message Stream v1 (SSE)."""
     if _retriever is None:
         raise HTTPException(status_code=503, detail="Retriever non initialise")
@@ -422,7 +427,7 @@ async def chat_stream(request: ChatRequest):
 
 
 @app.post("/api/chat/prepare", response_model=PrepareResponse)
-def chat_prepare(request: ChatRequest):
+def chat_prepare(request: ChatRequest, _: dict = Depends(require_authenticated)):
     """
     Retrieval + prompt-building only — no LLM call.
     Used by client-side providers (e.g. Puter/Kimi K2 running in the browser)
@@ -465,15 +470,7 @@ def chat_prepare(request: ChatRequest):
 _COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
 
 
-@app.post("/api/auth/login")
-def login(body: LoginRequest, response: Response):
-    user = get_user_by_email(body.email)
-    if not user or not verify_password(body.password, user["password_hash"]):
-        raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect")
-    if user["status"] == "pending":
-        raise HTTPException(status_code=403, detail="Compte en attente d'approbation")
-    if user["status"] == "disabled":
-        raise HTTPException(status_code=403, detail="Compte désactivé")
+def _set_auth_cookie(response: Response, user: dict) -> None:
     token = create_token(user["id"], user["role"])
     response.set_cookie(
         key="admin_token",
@@ -484,6 +481,23 @@ def login(body: LoginRequest, response: Response):
         path="/",
         max_age=int(os.getenv("JWT_TTL_HOURS", "8")) * 3600,
     )
+
+
+@app.post("/api/auth/login")
+def login(body: LoginRequest, response: Response):
+    user = get_user_by_email(body.email)
+    if not user or not verify_password(body.password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect")
+    if user["status"] == "pending":
+        detail = (
+            "Veuillez vérifier votre email avant de vous connecter"
+            if user["role"] == "user"
+            else "Compte en attente d'approbation"
+        )
+        raise HTTPException(status_code=403, detail=detail)
+    if user["status"] == "disabled":
+        raise HTTPException(status_code=403, detail="Compte désactivé")
+    _set_auth_cookie(response, user)
     return {"ok": True, "role": user["role"], "name": user["name"]}
 
 
@@ -494,12 +508,13 @@ def logout(response: Response):
 
 
 @app.get("/api/auth/me", response_model=MeResponse)
-def me(current_user: dict = Depends(require_admin)):
+def me(current_user: dict = Depends(require_authenticated)):
     return MeResponse(
         id=current_user["id"],
         email=current_user["email"],
         name=current_user["name"],
         role=current_user["role"],
+        admin_requested_at=current_user["admin_requested_at"],
     )
 
 
@@ -523,6 +538,56 @@ def register(body: RegisterRequest, background_tasks: BackgroundTasks):
     )
     background_tasks.add_task(notify_admin_pending_user, body.name, body.email)
     logger.info(f"Nouvelle demande d'accès en attente : {body.email}")
+    return {"ok": True, "message": "Demande envoyée — vous serez notifié par email dès validation"}
+
+
+@app.post("/api/auth/signup")
+def signup(body: RegisterRequest, background_tasks: BackgroundTasks):
+    """Auto-inscription pour l'accès chat — pas de restriction de domaine,
+    pas d'approbation admin : l'email vérifié suffit à activer le compte."""
+    if len(body.password) < 8:
+        raise HTTPException(status_code=400, detail="Le mot de passe doit faire au moins 8 caractères")
+    if get_user_by_email(body.email):
+        raise HTTPException(status_code=409, detail="Un compte existe déjà pour cet email")
+    token = generate_verification_token()
+    create_user(
+        email=body.email,
+        name=body.name,
+        password_hash=hash_password(body.password),
+        role="user",
+        status="pending",
+        verification_token=token,
+    )
+    background_tasks.add_task(send_verification_email, body.name, body.email, token)
+    logger.info(f"Nouvelle inscription chat en attente de vérification : {body.email}")
+    return {"ok": True, "message": "Vérifiez votre boîte mail pour activer votre compte"}
+
+
+@app.post("/api/auth/verify-email")
+def verify_email(body: VerifyEmailRequest, response: Response):
+    user = get_user_by_verification_token(body.token)
+    if not user:
+        raise HTTPException(status_code=400, detail="Lien invalide ou expiré")
+    verify_user_email(user["id"])
+    _set_auth_cookie(response, user)
+    logger.info(f"Email vérifié, compte activé : {user['email']}")
+    return {"ok": True, "role": user["role"], "name": user["name"]}
+
+
+@app.post("/api/auth/request-admin")
+def request_admin(background_tasks: BackgroundTasks, current_user: dict = Depends(require_authenticated)):
+    """Un compte 'user' existant demande à être promu administrateur —
+    même garde-fou de domaine que l'inscription admin classique."""
+    if current_user["role"] != "user":
+        raise HTTPException(status_code=400, detail="Ce compte a déjà accès à l'administration")
+    if not is_domain_allowed(current_user["email"]):
+        raise HTTPException(
+            status_code=403,
+            detail="Votre domaine email n'est pas autorisé pour l'accès administrateur.",
+        )
+    request_admin_access(current_user["id"])
+    background_tasks.add_task(notify_admin_upgrade_request, current_user["name"], current_user["email"])
+    logger.info(f"Demande d'accès administrateur : {current_user['email']}")
     return {"ok": True, "message": "Demande envoyée — vous serez notifié par email dès validation"}
 
 
@@ -558,6 +623,20 @@ def admin_disable_user(user_id: int, background_tasks: BackgroundTasks, current_
     update_user_status(user_id, "disabled")
     background_tasks.add_task(notify_user_disabled, user["name"], user["email"])
     logger.info(f"Compte désactivé : {user['email']} par {current_user['email']}")
+    return {"ok": True, "user_id": user_id}
+
+
+@app.patch("/api/admin/users/{user_id}/promote")
+def admin_promote_user(user_id: int, background_tasks: BackgroundTasks, current_user: dict = Depends(require_super_admin)):
+    from storage.users import get_user_by_id
+    user = get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+    if user["role"] != "user":
+        raise HTTPException(status_code=400, detail="Ce compte a déjà accès à l'administration")
+    promote_to_admin(user_id)
+    background_tasks.add_task(notify_user_promoted, user["name"], user["email"])
+    logger.info(f"Compte promu administrateur : {user['email']} par {current_user['email']}")
     return {"ok": True, "user_id": user_id}
 
 

@@ -19,6 +19,7 @@ APP_URL       = os.getenv("APP_URL", "http://localhost:3000")
 def _send(to: str, subject: str, body_html: str) -> None:
     if not all([SMTP_HOST, SMTP_USER, SMTP_PASSWORD, to]):
         logger.warning(f"SMTP non configuré — email ignoré → {to} | {subject}")
+        logger.info(f"[dev] Contenu de l'email qui aurait été envoyé à {to} :\n{body_html}")
         return
     try:
         msg = MIMEMultipart("alternative")
@@ -66,6 +67,57 @@ def notify_user_approved(name: str, email: str) -> None:
         <p>Votre demande d'accès à l'assistant fiscal DGI a été <strong>approuvée</strong>.</p>
         <p>Vous pouvez maintenant vous connecter :</p>
         <p><a href="{login_url}">{login_url}</a></p>
+        <p>— Direction Générale des Impôts</p>
+        """,
+    )
+
+
+def send_verification_email(name: str, email: str, token: str) -> None:
+    """Lien de vérification pour un compte 'user' auto-inscrit (accès chat)."""
+    verify_url = f"{APP_URL}/verify-email?token={token}"
+    _send(
+        to=email,
+        subject="[DGI RAG] Bienvenue — confirmez votre email",
+        body_html=f"""
+        <p>Bonjour {name},</p>
+        <p>Bienvenue sur l'assistant fiscal DGI. Confirmez votre adresse email pour activer votre compte :</p>
+        <p><a href="{verify_url}">{verify_url}</a></p>
+        <p>— Direction Générale des Impôts</p>
+        """,
+    )
+
+
+def notify_admin_upgrade_request(name: str, email: str) -> None:
+    """Alerte le super_admin qu'un compte 'user' existant demande l'accès administrateur."""
+    users_url = f"{APP_URL}/admin/users"
+    _send(
+        to=ADMIN_EMAIL,
+        subject=f"[DGI RAG] Demande d'accès administrateur — {name}",
+        body_html=f"""
+        <p>Bonjour,</p>
+        <p>Un compte utilisateur existant demande l'accès administrateur :</p>
+        <ul>
+          <li><strong>Nom :</strong> {name}</li>
+          <li><strong>Email :</strong> {email}</li>
+        </ul>
+        <p>Rendez-vous sur le panneau d'administration pour promouvoir ce compte :</p>
+        <p><a href="{users_url}">{users_url}</a></p>
+        <p>— Système RAG DGI</p>
+        """,
+    )
+
+
+def notify_user_promoted(name: str, email: str) -> None:
+    """Informe l'agent que son compte a été promu administrateur."""
+    admin_url = f"{APP_URL}/admin"
+    _send(
+        to=email,
+        subject="[DGI RAG] Votre compte a été promu administrateur",
+        body_html=f"""
+        <p>Bonjour {name},</p>
+        <p>Votre compte dispose désormais de l'accès administrateur.</p>
+        <p>Rendez-vous sur le panneau d'administration :</p>
+        <p><a href="{admin_url}">{admin_url}</a></p>
         <p>— Direction Générale des Impôts</p>
         """,
     )

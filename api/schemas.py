@@ -94,11 +94,16 @@ class RegisterRequest(BaseModel):
     password: str
 
 
+class VerifyEmailRequest(BaseModel):
+    token: str
+
+
 class MeResponse(BaseModel):
     id: int
     email: str
     name: str
     role: str
+    admin_requested_at: Optional[datetime] = None
 
 
 class UserResponse(BaseModel):
@@ -110,3 +115,4 @@ class UserResponse(BaseModel):
     created_at: datetime
     approved_at: Optional[datetime] = None
     approved_by: Optional[str] = None
+    admin_requested_at: Optional[datetime] = None
