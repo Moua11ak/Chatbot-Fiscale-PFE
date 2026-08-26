@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, X, ChevronDown, LogOut } from "lucide-react";
+import { ArrowRight, ChevronDown, LogOut } from "lucide-react";
 import clsx from "clsx";
-import { LogoDgiFull, LogoDgiWhite, ColumnWhite, ColumnNavy } from "@/components/Logos";
+import { LogoDgiFull, LogoDgiWhite, ColumnWhite } from "@/components/Logos";
 import { Colonnade, StepRuler } from "@/components/Motifs";
 import { IconIdCard, IconColonnade, IconBriefcaseGear, IconOpenBook } from "@/components/FiscalIcons";
 import { getMe, logout, type MeResponse } from "@/lib/api";
@@ -15,7 +15,6 @@ type Lang = "fr" | "ar";
 
 export default function LandingPage() {
   const [lang, setLang]   = useState<Lang>("fr");
-  const [stage, setStage] = useState<"idle" | "name">("idle");
   const [me, setMe]       = useState<MeResponse | null>(null);
   const router            = useRouter();
   const isAr              = lang === "ar";
@@ -40,22 +39,22 @@ export default function LandingPage() {
     router.push(`/chat?${params.toString()}`);
   }
 
+  // Logged in → straight to chat with the real name. Not logged in → straight
+  // to login (/chat would just redirect there anyway once it calls getMe()),
+  // so there's no point asking for a throwaway display name first.
+  function handleAsk() {
+    if (me) openChat(me.name);
+    else router.push("/login");
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-paper">
       <Header lang={lang} setLang={setLang} me={me} onLogout={handleLogout} />
-      <Hero    lang={lang} onAsk={() => setStage("name")} />
+      <Hero    lang={lang} me={me} onAsk={handleAsk} />
       <HowItWorks lang={lang} />
-      <Audience   lang={lang} onAsk={() => setStage("name")} />
+      <Audience   lang={lang} onAsk={handleAsk} />
       <Disclaimer lang={lang} />
       <Footer  lang={lang} />
-
-      {stage === "name" && (
-        <NameDialog
-          lang={lang}
-          onClose={() => setStage("idle")}
-          onSubmit={(n) => { setStage("idle"); openChat(n); }}
-        />
-      )}
     </div>
   );
 }
@@ -171,7 +170,7 @@ function UserMenu({ me, lang, onLogout }: { me: MeResponse; lang: Lang; onLogout
 
 // ── Hero ───────────────────────────────────────────────────────────────────
 
-function Hero({ lang, onAsk }: { lang: Lang; onAsk: () => void }) {
+function Hero({ lang, me, onAsk }: { lang: Lang; me: MeResponse | null; onAsk: () => void }) {
   const isAr = lang === "ar";
   return (
     <section className="relative overflow-hidden dgi-hero-bg text-white">
@@ -205,7 +204,9 @@ function Hero({ lang, onAsk }: { lang: Lang; onAsk: () => void }) {
             onClick={onAsk}
             className="inline-flex items-center gap-2 bg-navy-700 hover:bg-navy-600 active:scale-[0.99] text-white font-semibold text-[15px] rounded-xl px-6 py-3.5 shadow-on-navy transition-all duration-150 ease-out-soft"
           >
-            {isAr ? "اطرح سؤالك" : "Poser une question"}
+            {me
+              ? (isAr ? "استئناف المحادثة" : "Reprendre la conversation")
+              : (isAr ? "اطرح سؤالك" : "Poser une question")}
             <ArrowRight size={18} className={isAr ? "rotate-180" : ""} />
           </button>
           <a
@@ -402,106 +403,6 @@ function FooterCol({ head, links, rtl }: { head: string; links: string[]; rtl: b
           {l}
         </a>
       ))}
-    </div>
-  );
-}
-
-// ── Name dialog ────────────────────────────────────────────────────────────
-
-function NameDialog({ lang, onClose, onSubmit }: {
-  lang: Lang;
-  onClose: () => void;
-  onSubmit: (name: string) => void;
-}) {
-  const [name, setName] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
-  const isAr = lang === "ar";
-
-  useEffect(() => {
-    const t = setTimeout(() => inputRef.current?.focus(), 50);
-    function onEsc(e: KeyboardEvent) { if (e.key === "Escape") onClose(); }
-    window.addEventListener("keydown", onEsc);
-    return () => { clearTimeout(t); window.removeEventListener("keydown", onEsc); };
-  }, [onClose]);
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!name.trim()) return;
-    onSubmit(name.trim());
-  }
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center px-4 dgi-fade-up"
-      style={{ background: "rgba(18,37,72,0.55)", backdropFilter: "blur(6px)" }}
-      onClick={onClose}
-    >
-      <div
-        className="relative w-full max-w-[460px] bg-paper rounded-2xl shadow-4 p-9 overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <ColumnNavy size={200} className="absolute -right-7 -bottom-7 opacity-[0.06] pointer-events-none" />
-        <button
-          onClick={onClose}
-          aria-label={isAr ? "إغلاق" : "Fermer"}
-          className="absolute top-3 right-3 w-9 h-9 rounded-full text-grey-500 hover:text-navy-800 hover:bg-grey-100 flex items-center justify-center transition-colors"
-        >
-          <X size={16} />
-        </button>
-
-        <div className="eyebrow mb-3">{isAr ? "قبل أن نبدأ" : "Avant de commencer"}</div>
-        <h2 className={clsx(
-          "text-[24px] md:text-[26px] font-bold text-navy-900 leading-[1.2] mb-1.5",
-          isAr && "font-arabic"
-        )}>
-          {isAr ? "كيف ننادي عليك؟" : "Comment vous appelez-vous ?"}
-        </h2>
-        <p className={clsx("text-[14px] text-grey-700 leading-[1.55] mb-5", isAr && "font-arabic")}>
-          {isAr
-            ? "نستعمل اسمك فقط داخل المحادثة. لا يُحفظ ولا يُرسل لأي جهة."
-            : "Nous utilisons votre prénom uniquement à l'écran. Il n'est ni sauvegardé ni partagé."}
-        </p>
-
-        <form onSubmit={submit}>
-          <label htmlFor="dgi-name" className="block text-[12px] font-semibold text-navy-800 mb-1.5">
-            {isAr ? "الاسم أو اللقب" : "Prénom"}
-          </label>
-          <input
-            id="dgi-name"
-            ref={inputRef}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={isAr ? "مثلا: محمد" : "Ex. Alex"}
-            maxLength={40}
-            autoComplete="given-name"
-            className="w-full bg-white border border-navy-900/15 rounded-lg px-3.5 py-3 text-[15px] text-navy-900 outline-none transition-all focus:border-navy-700"
-          />
-          <p className="text-[11px] text-grey-500 mt-1.5 ml-0.5">
-            {isAr ? "اختياري — يمكنك تخطي هذه الخطوة." : "Optionnel — vous pouvez passer cette étape."}
-          </p>
-
-          <div className={clsx("flex gap-2.5 items-center mt-6", isAr && "flex-row-reverse")}>
-            <button
-              type="button"
-              onClick={() => onSubmit("")}
-              className="text-[13px] font-semibold text-grey-700 hover:text-navy-800 px-1.5 py-2.5 transition-colors"
-            >
-              {isAr ? "تخطّي" : "Passer"}
-            </button>
-            <button
-              type="submit"
-              disabled={!name.trim()}
-              className={clsx(
-                "inline-flex items-center gap-2 bg-navy-700 hover:bg-navy-600 text-white font-semibold text-[14px] rounded-lg px-5 py-3 transition-colors disabled:bg-grey-300 disabled:text-grey-500 disabled:cursor-not-allowed",
-                isAr ? "mr-auto" : "ml-auto"
-              )}
-            >
-              {isAr ? "ابدأ المحادثة" : "Commencer"}
-              <ArrowRight size={14} className={isAr ? "rotate-180" : ""} strokeWidth={2.4} />
-            </button>
-          </div>
-        </form>
-      </div>
     </div>
   );
 }

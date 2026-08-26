@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useChat, type UIMessage } from "@ai-sdk/react";
 import ReactMarkdown from "react-markdown";
@@ -413,7 +413,7 @@ function ChatPageInner() {
 
         <div className="relative z-10 flex-1 overflow-y-auto">
           {isEmpty ? (
-            <EmptyState lang={lang} userName={userName} onPick={(q) => send(q)} />
+            <EmptyState lang={lang} userName={userName} />
           ) : (
             <div className="max-w-[800px] mx-auto px-7 py-6 flex flex-col gap-6">
               {messages.map((m: UIMessage) => (
@@ -732,18 +732,8 @@ function TopBar({
 
 // ── Empty state ────────────────────────────────────────────────────────────
 
-function EmptyState({ lang, userName, onPick }: { lang: Lang; userName: string; onPick: (q: string) => void }) {
+function EmptyState({ lang, userName }: { lang: Lang; userName: string }) {
   const isAr = lang === "ar";
-
-  const groups = useMemo<{ label: string; items: string[] }[]>(() => isAr ? [
-    { label: "الأفراد",   items: ["كيف أصرّح بدخلي السنوي؟", "ما هو الجواز الضريبي؟"] },
-    { label: "المؤسسات", items: ["نسبة الضريبة على الشركات في ٢٠٢٦", "تصريح الأداء على القيمة المضافة"] },
-    { label: "المهن الحرة", items: ["شروط النظام التقديري", "الخصم على المنبع للأتعاب"] },
-  ] : [
-    { label: "Particuliers",         items: ["Comment déclarer mes revenus 2025 ?", "Qu'est-ce que l'attestation fiscale ?"] },
-    { label: "Entreprises",          items: ["Taux de l'IS en 2026", "Déclaration TVA mensuelle"] },
-    { label: "Professions libérales", items: ["Conditions du régime forfaitaire", "Retenue à la source sur honoraires"] },
-  ], [isAr]);
 
   return (
     <div className="max-w-[760px] mx-auto px-7 pt-[8vh] pb-8 dgi-fade-up">
@@ -769,33 +759,6 @@ function EmptyState({ lang, userName, onPick }: { lang: Lang; userName: string; 
           ? <>كيف يمكنني<br />مساعدتك؟</>
           : <>Comment puis-je<br />vous aider&nbsp;?</>}
       </h1>
-
-      <div className="flex flex-col gap-4.5">
-        {groups.map((g) => (
-          <div key={g.label}>
-            <div className={clsx(
-              "text-[11px] font-semibold uppercase tracking-[0.12em] text-gold-300 mb-2.5",
-              isAr && "tracking-[0.06em] font-arabic"
-            )}>
-              {g.label}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {g.items.map((q) => (
-                <button
-                  key={q}
-                  onClick={() => onPick(q)}
-                  className={clsx(
-                    "px-4 py-2 rounded-full bg-white/[0.06] border border-white/14 text-white text-[14px] hover:bg-white/[0.14] hover:-translate-y-[1px] transition-all duration-150 ease-out-soft",
-                    isAr ? "font-arabic" : "italic"
-                  )}
-                >
-                  « {q} »
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
