@@ -2,6 +2,7 @@
 Retriever hybride : Dense (pgvector HNSW) + Sparse (BM25) + RRF Fusion + Reranker BGE.
 GraphRAG (Neo4j) sera branché en Phase 2.
 """
+import re
 from typing import List, Dict, Optional, Tuple
 from loguru import logger
 
@@ -10,6 +11,45 @@ from retrieval.bm25_search import BM25Search
 from retrieval.reranker import BGEReranker
 from config.settings import TOP_K_RETRIEVAL, TOP_N_RERANK, USE_RERANKER
 
+
+# ── Détection de questions multi-entités (comparaisons) ─────────────────────
+# Une requête fusionnée unique ("différence entre la TFP et la TPE") est dominée
+# par le terme le mieux représenté dans le corpus — l'autre terme peut ne jamais
+# entrer dans le pool de candidats. On détecte ces questions de comparaison pour
+# récupérer chaque entité séparément et garantir sa présence dans les résultats.
+_COMPARISON_PATTERNS = [
+    re.compile(r"différences?\s+entre\s+(.+?)\s+et\s+(.+?)\s*[\?\.]?\s*$", re.IGNORECASE),
+    re.compile(r"\bcompare[rz]?\s+(.+?)\s+(?:et|avec)\s+(.+?)\s*[\?\.]?\s*$", re.IGNORECASE),
+    re.compile(r"^(.+?)\s+vs\.?\s+(.+?)\s*[\?\.]?\s*$", re.IGNORECASE),
+    re.compile(r"الفرق\s+بين\s+(.+?)\s+و\s*(.+?)\s*[؟\.]?\s*$"),
+]
+_LEADING_ARTICLE_RE = re.compile(r"^(?:la|le|les|l'|un|une|des)\s+", re.IGNORECASE)
+
+
+def _clean_entity(raw: str) -> str:
+    entity = raw.strip(" \t\n\"'«»?.")
+    return _LEADING_ARTICLE_RE.sub("", entity).strip()
+
+
+def _extract_comparison_entities(query: str) -> Optional[List[str]]:
+    """
+    Détecte une question de comparaison ('différence entre X et Y', 'X vs Y', ...)
+    et retourne les termes comparés, ou None si la question n'en est pas une —
+    ou si un des termes extraits est trop long pour être une entité plausible
+    (probable faux positif sur une phrase normale contenant " et ").
+    """
+    for pattern in _COMPARISON_PATTERNS:
+        match = pattern.search(query)
+        if not match:
+            continue
+        entities = [_clean_entity(g) for g in match.groups()]
+        entities = [e for e in entities if e]
+        if len(entities) < 2:
+            continue
+        if any(len(e.split()) > 6 for e in entities):
+            continue
+        return entities
+    return None
 
 
 class HybridRetriever:
@@ -44,6 +84,7 @@ class HybridRetriever:
         source_file: Optional[str] = None,
         exclude_abroge: bool = False,
         theme: Optional[str] = None,
+        _skip_decomposition: bool = False,
     ) -> List[Dict]:
         """
         Pipeline complet : Dense -> BM25 -> RRF Fusion -> [Reranker BGE] -> top_n chunks.
@@ -56,10 +97,52 @@ class HybridRetriever:
             source_file:    Filtre dense par fichier source.
             exclude_abroge: Exclut les chunks abroges des deux moteurs.
             theme:          Filtre par thème/domaine (ex: 'enregistrement'). None = tout le corpus.
+            _skip_decomposition: Usage interne — desactive la detection de comparaison
+                                  pour eviter la recursion quand on recupere deja une entite seule.
 
         Returns:
             Liste de dicts enrichis de 'rrf_score' et, si reranker actif, 'rerank_score'.
         """
+        # 0. Question de comparaison ("différence entre X et Y") : une requête
+        # fusionnée unique laisse le terme le mieux représenté écraser l'autre.
+        # On récupère chaque entité séparément puis on interclasse pour garantir
+        # que chacune est représentée dans le résultat final.
+        if not _skip_decomposition:
+            entities = _extract_comparison_entities(query)
+            if entities:
+                logger.info(f"Requête multi-entités détectée ({len(entities)}) : {entities}")
+                per_entity_results = [
+                    self.retrieve(
+                        entity,
+                        top_k=top_k,
+                        top_n=top_n,
+                        doc_type=doc_type,
+                        source_file=source_file,
+                        exclude_abroge=exclude_abroge,
+                        theme=theme,
+                        _skip_decomposition=True,
+                    )
+                    for entity in entities
+                ]
+                merged: List[Dict] = []
+                seen_ids = set()
+                rank = 0
+                while len(merged) < top_n and any(rank < len(r) for r in per_entity_results):
+                    for entity_results in per_entity_results:
+                        if len(merged) >= top_n:
+                            break
+                        if rank < len(entity_results):
+                            chunk = entity_results[rank]
+                            if chunk["chunk_id"] not in seen_ids:
+                                seen_ids.add(chunk["chunk_id"])
+                                merged.append(chunk)
+                    rank += 1
+                logger.info(
+                    f"Retrieval multi-entités '{query[:50]}' -> {len(merged)} chunks "
+                    f"({[len(r) for r in per_entity_results]} par entité)"
+                )
+                return merged
+
         # 1. Recherche dense pgvector
         dense_results = vector_search(
             query=query,
