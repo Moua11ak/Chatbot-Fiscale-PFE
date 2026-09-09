@@ -49,6 +49,7 @@ Developed as part of a modernisation initiative between the **Direction Généra
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
+- [Deployment](#deployment)
 - [Configuration](#configuration)
 - [Running the Pipeline](#running-the-pipeline)
 - [API](#api)
@@ -158,6 +159,8 @@ The system supports both **French** and **Arabic** fiscal documents, with theme-
 | Q&A logging | PostgreSQL `qa_logs` table |
 | Evaluation | RAGAS |
 | Graph search | Neo4j (Phase 2 — skeleton only) |
+| Reverse proxy | nginx (single public entrypoint, SSE-aware) |
+| Deployment | Docker Compose (`backend` + `frontend` + `nginx`) |
 
 ---
 
@@ -310,6 +313,53 @@ This creates the first `super_admin` account. All subsequent users register via 
 
 ---
 
+## Deployment
+
+### Docker Compose
+
+The application ships as a three-service Compose stack — `nginx`, `frontend`, `backend`. **PostgreSQL is not containerized**: the `POSTGRES_URL` in your `.env` is expected to point at an existing Postgres instance with the `vector` extension enabled (a host-installed instance, a managed cloud database, or your own `postgres` service added to `docker-compose.yml`).
+
+```bash
+cp .env.example .env   # fill in real values — see Configuration below
+docker compose up -d --build
+```
+
+| Service | Built from | Published port | Role |
+|---|---|---|---|
+| `nginx` | `nginx:alpine` | **8080** → host | The only container reachable from outside. Reverse-proxies everything to `frontend`; disables response buffering on `/` so SSE chat streaming isn't held back, and extends the `/api/ingest` timeout to 310s for slow PDF processing. |
+| `frontend` | `frontend/Dockerfile` | — (internal only) | Next.js 16 standalone build. Rewrites every `/api/*` call straight to `backend`, except `/api/chat` and `/api/ingest`, which have hand-written route handlers (SSE streaming and long-running multipart uploads respectively need custom timeout/header handling). |
+| `backend` | `Dockerfile` | — (internal only) | FastAPI + Uvicorn. Talks to Postgres, the embedding/reranker models, and the configured LLM provider. |
+
+`backend` and `frontend` ports are deliberately not published — `nginx:8080` is the single ingress point. The `hf_cache` named volume persists the downloaded embedding + reranker models across restarts (`HF_HUB_OFFLINE=1`/`TRANSFORMERS_OFFLINE=1` stop the backend from re-checking Hugging Face Hub once the cache is warm). `./Data/raw` is mounted **read-only** into the backend so original PDFs can be served for citation viewing without exposing write access to the source corpus.
+
+### Network requirements
+
+The `backend` container needs **outbound** access to these hosts — worth confirming with network/infra before deploying behind a restrictive firewall, especially on an internal/air-gapped server:
+
+| Host | Port | Needed for |
+|---|---|---|
+| Your `LLM_PROVIDER`'s API host (e.g. `api.groq.com`) | 443 (HTTPS) | Every chat query — translation, follow-up reformulation, and answer generation all call out here |
+| Your `SMTP_HOST` (e.g. `smtp.gmail.com`) | 587 (STARTTLS) | Signup verification emails, admin-approval notifications |
+| `huggingface.co` + its CDN | 443 (HTTPS) | **One-time only** — downloading the embedding + reranker models on first container start. Not needed again once `hf_cache` is warm, and can be eliminated entirely by pre-fetching the models into the image at build time. |
+
+If the target network has no general internet egress and can't get these allowlisted, `LLM_PROVIDER=ollama` runs generation fully locally with no outbound calls at all — already supported in `generation/llm_client.py`, no other code changes required (see [Development Notes](#development-notes) for the tradeoffs).
+
+### Architecture diagrams
+
+`docs/` contains Mermaid sources and standalone HTML renders of the system architecture:
+- `docs/architecture.mmd` / `docs/architecture.html` — full technical diagram (presentation → API → hybrid search → generation → persistence → ingestion layers)
+- `docs/architecture-simple.mmd` / `docs/architecture-diagram.html` — simplified overview suitable for non-technical stakeholders
+
+### Production considerations
+
+Known gaps worth closing before treating a deployment as production-grade rather than a pilot:
+- **Backups** — nothing automated backs up the Postgres corpus, user accounts, or Q&A logs yet. Schedule `pg_dump`, or use a managed Postgres with automated snapshots.
+- **`COOKIE_SECURE`** — set to `true` once serving exclusively over HTTPS; the auth cookie isn't HTTPS-only by default.
+- **CORS** — `api/main.py` currently allows all origins (`allow_origins=["*"]`); restrict this to the real frontend origin outside of local dev.
+- **CPU-only inference** — the embedding model and reranker run on CPU (no GPU in the Dockerfile); fine for light usage, a likely latency bottleneck under concurrent load.
+
+---
+
 ## Configuration
 
 All settings live in `.env`. Copy `.env.example` to get started.
@@ -354,14 +404,15 @@ Place source PDFs in the appropriate folder, then run:
 
 ```bash
 # Incremental (skips already-ingested files)
-python scripts/ingest.py
+python ingestion/ingest_fiche.py
 
 # Force re-ingest everything
-python scripts/ingest.py --force
-
-# Test PostgreSQL connection only
-python scripts/ingest.py --test-db
+python ingestion/ingest_fiche.py --force
 ```
+
+Every run tests the PostgreSQL connection first and exits immediately if it fails.
+
+> `scripts/ingest.py` is a stale entry point (it imports a module that no longer exists) — use `ingestion/ingest_fiche.py` above instead.
 
 **Folder structure for documents:**
 
@@ -553,10 +604,5 @@ RAGAS metrics measured: faithfulness, answer relevancy, context precision, conte
 ![System overview](image.png)
 
 ---
-
-
-cd "/mnt/c/Users/abdal/OneDrive/Bureau/DGI RAG/Chatbot-Fiscale-PFE"
-docker compose up -d          # only if the stack isn't already running
-~/cloudflared tunnel --url http://localhost:8080
 
 *Built with the support of the GIZ modernisation programme for DGI Tunisia.*
