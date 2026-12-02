@@ -19,10 +19,11 @@ services:
       - hf_cache:/home/appuser/.cache/huggingface
       # GET /api/documents/{file} serves the original PDF straight off disk
       # for citation viewing — separate from the embedded text in Postgres.
-      # Mounted read-only at the lowercase path config/settings.py expects;
-      # the real folder on disk is "Data" (capitalized), which only matches
-      # by accident on case-insensitive Windows/WSL filesystems.
-      - ./Data/raw:/app/data/raw:ro
+      # Mounted at the lowercase path config/settings.py expects; the real
+      # folder on disk is "Data" (capitalized), which only matches by
+      # accident on case-insensitive Windows/WSL filesystems. Read-write:
+      # /api/ingest also writes newly uploaded PDFs into this same tree.
+      - ./Data/raw:/app/data/raw
     restart: unless-stopped
     # Uncomment to hit the backend directly (bypassing nginx/frontend)
     # while debugging locally:

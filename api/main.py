@@ -43,7 +43,7 @@ from config.settings import (
 
 from api.schemas import (
     ChatRequest, ChatResponse, ChunkInfo, PrepareResponse,
-    HealthResponse, StatsResponse,
+    HealthResponse, StatsResponse, AnalyticsResponse, AlertItem,
     AnnotateRequest, LogEntry,
     LoginRequest, RegisterRequest, VerifyEmailRequest, MeResponse, UserResponse,
 )
@@ -56,6 +56,8 @@ from api.mailer import (
     send_verification_email, notify_admin_upgrade_request, notify_user_promoted,
 )
 from storage.qa_log import init_table, log_qa, annotate, get_logs, export_ragas
+from storage.analytics import get_analytics
+from storage.alerts import init_alerts_table, evaluate_alerts, dispatch_alert_emails
 from storage.users import (
     init_users_table, create_user, get_user_by_email,
     list_users, update_user_status,
@@ -75,6 +77,7 @@ async def lifespan(app: FastAPI):
     init_db()   # applique ALTER TABLE ADD COLUMN theme si absent
     init_table()
     init_users_table()
+    init_alerts_table()
     # Load eagerly here (blocking, ~1-2 min cold start) instead of lazily on
     # the first chat request — get_model() is a synchronous call that blocks
     # uvicorn's whole event loop while it runs; better that happens at
@@ -662,6 +665,41 @@ def stats(_: dict = Depends(require_admin)):
     try:
         s = get_stats()
         return StatsResponse(**s)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/analytics", response_model=AnalyticsResponse)
+def analytics(background_tasks: BackgroundTasks, days: int = 30, _: dict = Depends(require_admin)):
+    """Métriques d'usage (lecture seule) pour le tableau de bord admin.
+
+    Les règles d'alerte sont évaluées ici au chargement : les alertes
+    déclenchées sont renvoyées (bannière in-app) et poussées par email au
+    super_admin en tâche de fond, avec un verrou anti-spam par règle.
+    """
+    try:
+        payload = get_analytics(days=days)
+        alerts = evaluate_alerts(payload)
+        payload["alerts"] = alerts
+        if alerts:
+            background_tasks.add_task(dispatch_alert_emails, alerts)
+        return AnalyticsResponse(**payload)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/alerts", response_model=List[AlertItem])
+def alerts_feed(background_tasks: BackgroundTasks, _: dict = Depends(require_admin)):
+    """Alertes actives (seuils franchis) pour la cloche de notifications.
+
+    Endpoint léger : mêmes règles que /api/analytics, sans tout le reste du
+    tableau de bord. Pousse aussi les emails (anti-spam par cooldown).
+    """
+    try:
+        alerts = evaluate_alerts(get_analytics(days=30))
+        if alerts:
+            background_tasks.add_task(dispatch_alert_emails, alerts)
+        return alerts
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

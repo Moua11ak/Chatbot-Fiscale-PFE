@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   Upload, FileText, RefreshCw, CheckCircle, AlertCircle, Clock,
   Database, BookOpen, Star, ArrowLeft, Trash2, LogOut, Users, ShieldAlert,
+  BarChart3,
 } from "lucide-react";
 import clsx from "clsx";
 import {
@@ -133,6 +134,13 @@ function AdminHeader({ me, onLogout }: { me: MeResponse | null; onLogout: () => 
           <LogoDgiFull height={48} />
         </a>
         <div className="flex items-center gap-3">
+          <a
+            href="/admin/analytics"
+            className="inline-flex items-center gap-2 text-[13px] font-semibold text-grey-700 hover:text-navy-800 transition-colors"
+          >
+            <BarChart3 size={14} />
+            Tableau de bord
+          </a>
           {me?.role === "super_admin" && (
             <a
               href="/admin/users"

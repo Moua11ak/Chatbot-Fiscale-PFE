@@ -81,6 +81,62 @@ class StatsResponse(BaseModel):
     by_source_file: Dict[str, int]
 
 
+# ── Analytique (tableau de bord admin) ─────────────────────────────────────────
+
+class ModelUsage(BaseModel):
+    model: str
+    provider: Optional[str] = None
+    count: int
+
+
+class LabelCount(BaseModel):
+    label: str
+    count: int
+
+
+class TimePoint(BaseModel):
+    date: str
+    count: int
+
+
+class AlertItem(BaseModel):
+    key: str                          # identifiant de règle (sert au cooldown)
+    level: str                        # 'warning' | 'critical'
+    title: str
+    message: str
+    value: Optional[int] = None       # valeur mesurée
+    threshold: Optional[int] = None   # seuil franchi
+
+
+class AnalyticsResponse(BaseModel):
+    # Totaux globaux (tout l'historique)
+    total_questions: int
+    total_golden: int
+    total_annotated: int
+    annotation_rate: float            # % de questions annotées
+    total_users: int
+    active_users: int
+    pending_users: int
+    abroge_exposed: int               # réponses citant ≥1 chunk abrogé
+    avg_latency_retrieval_ms: float
+    avg_latency_generation_ms: float
+    # Tokens ESTIMÉS (~4 car./token) — non journalisés réellement
+    tokens_est_total: int
+    tokens_est_prompt: int
+    tokens_est_completion: int
+    window_days: int                  # fenêtre de la série temporelle
+    # Répartitions
+    by_model: List[ModelUsage] = []
+    by_provider: List[LabelCount] = []
+    by_language: List[LabelCount] = []
+    by_day: List[TimePoint] = []
+    top_documents: List[LabelCount] = []
+    first_question_at: Optional[datetime] = None
+    last_question_at: Optional[datetime] = None
+    # Alertes déclenchées (seuils franchis) — bannière in-app
+    alerts: List[AlertItem] = []
+
+
 # ── Auth ──────────────────────────────────────────────────────────────────────
 
 class LoginRequest(BaseModel):

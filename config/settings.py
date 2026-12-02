@@ -80,3 +80,11 @@ SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 SMTP_FROM     = os.getenv("SMTP_FROM", "")
 ADMIN_EMAIL   = os.getenv("ADMIN_EMAIL", "")   # reçoit les alertes de demande d'accès
 APP_URL       = os.getenv("APP_URL", "http://localhost:3000")
+
+# ── Alertes du tableau de bord (seuils) ─────────────────────────────────────
+# Chaque règle est évaluée au chargement du tableau de bord analytique.
+# Mettre un seuil à 0 désactive la règle correspondante.
+ALERT_ABROGE_MAX            = int(os.getenv("ALERT_ABROGE_MAX", "5"))              # nb max de réponses citant un texte abrogé
+ALERT_TOKENS_MONTHLY_BUDGET = int(os.getenv("ALERT_TOKENS_MONTHLY_BUDGET", "1000000"))  # budget de tokens estimés sur le mois courant
+ALERT_LATENCY_MAX_MS        = int(os.getenv("ALERT_LATENCY_MAX_MS", "8000"))       # latence moyenne de génération max (ms)
+ALERT_COOLDOWN_HOURS        = int(os.getenv("ALERT_COOLDOWN_HOURS", "24"))         # anti-spam : délai min entre deux emails d'une même règle

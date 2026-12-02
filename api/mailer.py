@@ -123,6 +123,28 @@ def notify_user_promoted(name: str, email: str) -> None:
     )
 
 
+def notify_alert(title: str, message: str, level: str = "warning") -> None:
+    """Pousse une alerte du tableau de bord au super_admin (ADMIN_EMAIL)."""
+    dashboard_url = f"{APP_URL}/admin/analytics"
+    badge = "🔴 Critique" if level == "critical" else "🟠 Avertissement"
+    accent = "#b91c1c" if level == "critical" else "#b45309"
+    _send(
+        to=ADMIN_EMAIL,
+        subject=f"[DGI RAG] Alerte — {title}",
+        body_html=f"""
+        <p>Bonjour,</p>
+        <p>Une alerte a été déclenchée sur le tableau de bord analytique :</p>
+        <p style="border-left:4px solid {accent};padding:8px 14px;background:#f9fafb;">
+          <strong style="color:{accent};">{badge} — {title}</strong><br/>
+          {message}
+        </p>
+        <p>Consulter le tableau de bord :</p>
+        <p><a href="{dashboard_url}">{dashboard_url}</a></p>
+        <p>— Système RAG DGI</p>
+        """,
+    )
+
+
 def notify_user_disabled(name: str, email: str) -> None:
     """Informe l'agent que son compte a été désactivé."""
     _send(

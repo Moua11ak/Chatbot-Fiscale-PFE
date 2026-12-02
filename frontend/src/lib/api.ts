@@ -74,6 +74,58 @@ export interface LogEntry {
   created_at: string;
 }
 
+// ── Analytics types ──────────────────────────────────────────────────────────
+
+export interface ModelUsage {
+  model: string;
+  provider: string | null;
+  count: number;
+}
+
+export interface LabelCount {
+  label: string;
+  count: number;
+}
+
+export interface TimePoint {
+  date: string;
+  count: number;
+}
+
+export interface AlertItem {
+  key: string;
+  level: "warning" | "critical";
+  title: string;
+  message: string;
+  value?: number | null;
+  threshold?: number | null;
+}
+
+export interface AnalyticsResponse {
+  total_questions: number;
+  total_golden: number;
+  total_annotated: number;
+  annotation_rate: number;
+  total_users: number;
+  active_users: number;
+  pending_users: number;
+  abroge_exposed: number;
+  avg_latency_retrieval_ms: number;
+  avg_latency_generation_ms: number;
+  tokens_est_total: number;
+  tokens_est_prompt: number;
+  tokens_est_completion: number;
+  window_days: number;
+  by_model: ModelUsage[];
+  by_provider: LabelCount[];
+  by_language: LabelCount[];
+  by_day: TimePoint[];
+  top_documents: LabelCount[];
+  first_question_at: string | null;
+  last_question_at: string | null;
+  alerts: AlertItem[];
+}
+
 // ── API Calls ──────────────────────────────────────────────────────────────
 
 export interface HistoryMessage {
@@ -143,6 +195,18 @@ export async function getHealth(): Promise<HealthResponse> {
 export async function getStats(): Promise<StatsResponse> {
   const res = await fetch(`${API_BASE}/stats`, { credentials: "include" });
   if (!res.ok) throw new Error("Stats inaccessibles");
+  return res.json();
+}
+
+export async function getAnalytics(days = 30): Promise<AnalyticsResponse> {
+  const res = await fetch(`${API_BASE}/analytics?days=${days}`, { credentials: "include" });
+  if (!res.ok) throw new Error("Analytique inaccessible");
+  return res.json();
+}
+
+export async function getAlerts(): Promise<AlertItem[]> {
+  const res = await fetch(`${API_BASE}/alerts`, { credentials: "include" });
+  if (!res.ok) throw new Error("Alertes inaccessibles");
   return res.json();
 }
 

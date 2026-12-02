@@ -38,3 +38,9 @@ Thumbs.db
 .idea/
 
 claude.md
+
+# Architecture diagrams, guides & report material (kept local)
+docs/
+
+# TypeScript incremental build cache
+*.tsbuildinfo

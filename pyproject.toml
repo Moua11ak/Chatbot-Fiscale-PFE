@@ -13,7 +13,16 @@ dependencies = [
     "python-dotenv>=1.0.0",
     "loguru>=0.7.3",
     "sentence-transformers>=5.3.0",
-    "torch>=2.10.0",
+    # Pinned: transformers 4.57.x broke sentence-transformers 5.3.0's
+    # cross_encoder import (ModuleNotFoundError: PreTrainedModel) when the
+    # first clean rebuild actually exercised it. Cap below that line.
+    "transformers<4.57",
+    # torch + torchvision must be an EXACT matched pair, or torchvision's
+    # compiled ops fail to load ("operator torchvision::nms does not exist").
+    # 2.8.0 / 0.23.0 is a known-good CPU pair. docling pulls torchvision in,
+    # so it's pinned here explicitly rather than left to transitive resolution.
+    "torch==2.8.0",
+    "torchvision==0.23.0",
     "rank-bm25>=0.2.2",
     "psycopg2-binary>=2.9.11",
     "numpy>=2.4.3",
@@ -24,13 +33,17 @@ dependencies = [
     "python-jose>=3.5.0",
     "passlib>=1.7.4",
     "openai>=1.35.0",
+    # Ingestion runs INSIDE the API process (/api/ingest background task),
+    # so these must be installed by default — not just in the extra below.
+    # parser_dgi.py imports fitz (pymupdf); chunker_docling.py needs docling.
+    "pymupdf==1.24.5",
+    "docling>=2.90.0",
 ]
 
 [project.optional-dependencies]
-# Document ingestion pipeline (parsing/OCR scripts under ingestion/) — not
-# imported by the running API, only needed when processing new documents.
+# Extra OCR fallback scripts under ingestion/ (paddle/easyocr/marker) — heavy
+# and only needed for scanned documents outside the normal Docling path.
 ingestion = [
-    "pymupdf==1.24.5",
     "pytesseract==0.3.13",
     "Pillow==10.3.0",
     "python-docx==1.1.2",
@@ -40,7 +53,6 @@ ingestion = [
     "marker-pdf>=1.10.2",
     "arabic-reshaper>=3.0.0",
     "python-bidi>=0.6.7",
-    "docling>=2.90.0",
     "playwright>=1.58.0",
     "beautifulsoup4>=4.14.3",
     "sqlite-utils>=3.39",
@@ -66,8 +78,12 @@ dev = [
 # Nothing in this codebase uses a GPU (no .to("cuda") anywhere) — route torch
 # to PyTorch's CPU-only wheel index so we don't pull the whole CUDA runtime
 # (multiple GB of nvidia-*-cu12 packages) for a model that only ever runs on CPU.
+# torchvision (pulled in transitively by docling) must be pinned to the same
+# index — otherwise it resolves a build compiled against a different torch
+# ABI, breaking at import with "operator torchvision::nms does not exist".
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
